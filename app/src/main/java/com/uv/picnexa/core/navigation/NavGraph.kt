@@ -10,7 +10,6 @@ import androidx.navigation.navArgument
  * PICNEXA Navigation Graph
  *
  * Defines all navigation routes for the application.
- * Uses type-safe navigation with string routes.
  */
 
 // ========================================================================
@@ -18,10 +17,9 @@ import androidx.navigation.navArgument
 // ========================================================================
 
 object NavRoutes {
-    // Main tabs
+    // Main tabs (4 Tabs: Photos, Albums, Memories, Profile)
     const val PHOTOS = "photos"
     const val ALBUMS = "albums"
-    const val AI_TOOLS = "ai_tools"
     const val MEMORIES = "memories"
     const val PROFILE = "profile"
 
@@ -56,16 +54,6 @@ object NavRoutes {
     // Search
     const val SEARCH = "search"
     const val SEARCH_RESULTS = "search_results"
-    const val SMART_SEARCH = "smart_search"
-
-    // AI Features
-    const val DUPLICATE_FINDER = "duplicate_finder"
-    const val SIMILAR_PHOTOS = "similar_photos"
-    const val BLURRY_PHOTOS = "blurry_photos"
-    const val FACE_GROUPS = "face_groups"
-    const val OCR_SEARCH = "ocr_search"
-    const val PRIVACY_CHECKER = "privacy_checker"
-    const val PHOTO_DESCRIPTIONS = "photo_descriptions"
 
     // Storage
     const val STORAGE_DASHBOARD = "storage_dashboard"
@@ -109,7 +97,6 @@ object NavRoutesWithArgs {
     const val TIME_CAPSULE = "time_capsule/{capsuleId}"
     const val VIDEO_PLAYER = "video_player/{mediaId}"
     const val MAP_CLUSTER = "map_cluster/{clusterId}"
-    const val FACE_GROUPS = "face_groups/{groupId}"
 }
 
 // ========================================================================
@@ -127,7 +114,6 @@ fun NavGraphBuilder.picnexaNavGraph(
     onNavigateToMap: () -> Unit,
     onNavigateToMemories: () -> Unit,
     onNavigateToStorage: () -> Unit,
-    onNavigateToAITools: () -> Unit,
 ) {
     // Main Navigation Graph with Bottom Navigation
     navigation(
@@ -163,35 +149,6 @@ fun NavGraphBuilder.picnexaNavGraph(
         }
 
         composable(NavRoutes.CREATE_ALBUM) {
-        }
-
-        // AI Tools Tab
-        composable(NavRoutes.AI_TOOLS) {
-        }
-
-        composable(NavRoutes.DUPLICATE_FINDER) {
-        }
-
-        composable(NavRoutes.SIMILAR_PHOTOS) {
-        }
-
-        composable(NavRoutes.BLURRY_PHOTOS) {
-        }
-
-        composable(
-            route = NavRoutesWithArgs.FACE_GROUPS,
-            arguments = listOf(navArgument("groupId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val groupId = backStackEntry.arguments?.getString("groupId").orEmpty()
-        }
-
-        composable(NavRoutes.OCR_SEARCH) {
-        }
-
-        composable(NavRoutes.PRIVACY_CHECKER) {
-        }
-
-        composable(NavRoutes.PHOTO_DESCRIPTIONS) {
         }
 
         // Memories Tab
@@ -274,9 +231,6 @@ fun NavGraphBuilder.picnexaNavGraph(
 
         // Search
         composable(NavRoutes.SEARCH) {
-        }
-
-        composable(NavRoutes.SMART_SEARCH) {
         }
 
         // Storage
