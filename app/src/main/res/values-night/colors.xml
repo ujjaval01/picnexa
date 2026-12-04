@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark Mode - Primary Backgrounds -->
+    <color name="dark_deep_charcoal">#10110D</color>
+    <color name="dark_near_black">#171812</color>
+    <color name="dark_elevated_surface">#202118</color>
+
+    <!-- Dark Mode - Primary Accents -->
+    <color name="dark_antique_gold">#C4A45E</color>
+    <color name="dark_warm_gold">#D5B56E</color>
+
+    <!-- Dark Mode - Secondary Colors -->
+    <color name="dark_olive">#87965A</color>
+    <color name="dark_sage">#87A96B</color>
+    <color name="dark_teal">#315B5C</color>
+    <color name="dark_walnut_brown">#5A3E2B</color>
+    <color name="dark_amber_glow">#D5851F</color>
+
+    <!-- Dark Mode - Text Colors -->
+    <color name="dark_text_primary">#F5F0DF</color>
+    <color name="dark_text_secondary">#BDB59F</color>
+    <color name="dark_text_muted">#817B6B</color>
+
+    <!-- Dark Mode - Surface Variants -->
+    <color name="dark_surface_container">#2A2B20</color>
+    <color name="dark_surface_container_high">#333428</color>
+    <color name="dark_surface_container_highest">#3D3E31</color>
+
+    <!-- Dark Mode - Borders & Dividers -->
+    <color name="dark_outline">#7A7668</color>
+    <color name="dark_outline_variant">#5A574D</color>
+
+    <!-- Dark Mode - State Colors -->
+    <color name="dark_error">#FFB4AB</color>
+    <color name="dark_error_container">#93000A</color>
+    <color name="dark_success">#81C784</color>
+    <color name="dark_success_container">#1B5E20</color>
+
+    <!-- Standard Colors -->
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="transparent">#00000000</color>
+</resources>

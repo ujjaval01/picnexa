@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PICNEXA Light Mode Theme -->
+    <style name="Theme.Picnexa" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Primary Brand Color -->
+        <item name="colorPrimary">@color/light_antique_gold</item>
+        <item name="colorPrimaryDark">@color/light_antique_gold</item>
+        <item name="colorPrimaryVariant">@color/light_warm_gold</item>
+        <item name="colorOnPrimary">@color/white</item>
+
+        <!-- Secondary Brand Color -->
+        <item name="colorSecondary">@color/light_sage_green</item>
+        <item name="colorSecondaryVariant">@color/light_sage_green</item>
+        <item name="colorOnSecondary">@color/white</item>
+
+        <!-- Tertiary Brand Color -->
+        <item name="colorTertiary">@color/light_amber_glow</item>
+        <item name="colorOnTertiary">@color/white</item>
+
+        <!-- Background -->
+        <item name="android:colorBackground">@color/light_warm_ivory</item>
+        <item name="colorOnBackground">@color/light_text_primary</item>
+
+        <!-- Surface -->
+        <item name="colorSurface">@color/light_pure_surface</item>
+        <item name="colorSurfaceVariant">@color/light_soft_cream</item>
+        <item name="colorOnSurface">@color/light_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/light_text_secondary</item>
+
+        <!-- Outline -->
+        <item name="android:textColorPrimary">@color/light_text_primary</item>
+        <item name="android:textColorSecondary">@color/light_text_secondary</item>
+        <item name="android:textColorTertiary">@color/light_text_muted</item>
+
+        <!-- Status Bar -->
+        <item name="android:statusBarColor">@color/light_warm_ivory</item>
+        <item name="android:windowLightStatusBar">true</item>
+
+        <!-- Navigation Bar -->
+        <item name="android:navigationBarColor">@color/light_warm_ivory</item>
+        <item name="android:windowLightNavigationBar">true</item>
+
+        <!-- Error -->
+        <item name="colorError">@color/light_error</item>
+        <item name="colorOnError">@color/white</item>
+
+        <!-- Misc -->
+        <item name="android:windowBackground">@color/light_warm_ivory</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowFullscreen">false</item>
+    </style>
+
+    <!-- Splash Screen Theme -->
+    <style name="Theme.Picnexa.Splash" parent="Theme.Picnexa">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@color/light_warm_ivory</item>
+        <item name="android:navigationBarColor">@color/light_warm_ivory</item>
+    </style>
+
+    <!-- Dark Mode Theme -->
+    <style name="Theme.Picnexa.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Primary Brand Color -->
+        <item name="colorPrimary">@color/dark_warm_gold</item>
+        <item name="colorPrimaryDark">@color/dark_warm_gold</item>
+        <item name="colorPrimaryVariant">@color/dark_antique_gold</item>
+        <item name="colorOnPrimary">@color/dark_deep_charcoal</item>
+
+        <!-- Secondary Brand Color -->
+        <item name="colorSecondary">@color/dark_sage</item>
+        <item name="colorSecondaryVariant">@color/dark_olive</item>
+        <item name="colorOnSecondary">@color/dark_deep_charcoal</item>
+
+        <!-- Tertiary Brand Color -->
+        <item name="colorTertiary">@color/dark_amber_glow</item>
+        <item name="colorOnTertiary">@color/dark_deep_charcoal</item>
+
+        <!-- Background -->
+        <item name="android:colorBackground">@color/dark_deep_charcoal</item>
+        <item name="colorOnBackground">@color/dark_text_primary</item>
+
+        <!-- Surface -->
+        <item name="colorSurface">@color/dark_near_black</item>
+        <item name="colorSurfaceVariant">@color/dark_elevated_surface</item>
+        <item name="colorOnSurface">@color/dark_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/dark_text_secondary</item>
+
+        <!-- Outline -->
+        <item name="android:textColorPrimary">@color/dark_text_primary</item>
+        <item name="android:textColorSecondary">@color/dark_text_secondary</item>
+        <item name="android:textColorTertiary">@color/dark_text_muted</item>
+
+        <!-- Status Bar -->
+        <item name="android:statusBarColor">@color/dark_deep_charcoal</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+        <!-- Navigation Bar -->
+        <item name="android:navigationBarColor">@color/dark_deep_charcoal</item>
+        <item name="android:windowLightNavigationBar">false</item>
+
+        <!-- Error -->
+        <item name="colorError">@color/dark_error</item>
+        <item name="colorOnError">@color/dark_deep_charcoal</item>
+
+        <!-- Misc -->
+        <item name="android:windowBackground">@color/dark_deep_charcoal</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowFullscreen">false</item>
+    </style>
+
+    <!-- Splash Screen Dark Theme -->
+    <style name="Theme.Picnexa.Dark.Splash" parent="Theme.Picnexa.Dark">
+        <item name="android:windowBackground">@drawable/splash_background_dark</item>
+        <item name="android:statusBarColor">@color/dark_deep_charcoal</item>
+        <item name="android:navigationBarColor">@color/dark_deep_charcoal</item>
+    </style>
+
+    <!-- Immersive Full-Screen Theme -->
+    <style name="Theme.Picnexa.Immersive" parent="Theme.Picnexa">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- Immersive Dark Theme -->
+    <style name="Theme.Picnexa.Immersive.Dark" parent="Theme.Picnexa.Dark">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- Transparent Theme for Overlays -->
+    <style name="Theme.Picnexa.Transparent" parent="Theme.Picnexa">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowShowWallpaper">true</item>
+    </style>
+
+    <!-- Bottom Sheet Theme -->
+    <style name="Theme.Picnexa.BottomSheet" parent="Theme.Picnexa">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Picnexa.BottomSheet</item>
+    </style>
+
+    <!-- Dialog Theme -->
+    <style name="Theme.Picnexa.Dialog" parent="Theme.Material3.Light.Dialog">
+        <item name="colorPrimary">@color/light_antique_gold</item>
+        <item name="colorSecondary">@color/light_sage_green</item>
+        <item name="colorSurface">@color/light_pure_surface</item>
+        <item name="colorOnSurface">@color/light_text_primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="android:windowBackground">@color/light_pure_surface</item>
+        <item name="android:textColorPrimary">@color/light_text_primary</item>
+    </style>
+
+    <!-- Dark Dialog Theme -->
+    <style name="Theme.Picnexa.Dialog.Dark" parent="Theme.Material3.Dark.Dialog">
+        <item name="colorPrimary">@color/dark_warm_gold</item>
+        <item name="colorSecondary">@color/dark_sage</item>
+        <item name="colorSurface">@color/dark_elevated_surface</item>
+        <item name="colorOnSurface">@color/dark_text_primary</item>
+        <item name="colorOnPrimary">@color/dark_deep_charcoal</item>
+        <item name="android:windowBackground">@color/dark_elevated_surface</item>
+        <item name="android:textColorPrimary">@color/dark_text_primary</item>
+    </style>
+
+    <!-- Animation Styles -->
+    <style name="Animation.Picnexa.BottomSheet" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/bottom_sheet_enter</item>
+        <item name="android:windowExitAnimation">@anim/bottom_sheet_exit</item>
+    </style>
+</resources>

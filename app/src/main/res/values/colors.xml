@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light Mode - Primary Backgrounds -->
+    <color name="light_warm_ivory">#F8F6EF</color>
+    <color name="light_soft_cream">#F2EEDF</color>
+    <color name="light_pure_surface">#FFFDF7</color>
+
+    <!-- Light Mode - Primary Accents -->
+    <color name="light_antique_gold">#B89A52</color>
+    <color name="light_warm_gold">#D2B56F</color>
+
+    <!-- Light Mode - Secondary Colors -->
+    <color name="light_sage_green">#87A96B</color>
+    <color name="light_walnut_brown">#5A3E2B</color>
+    <color name="light_amber_glow">#D5851F</color>
+
+    <!-- Light Mode - Text Colors -->
+    <color name="light_text_primary">#25251F</color>
+    <color name="light_text_secondary">#777365</color>
+    <color name="light_text_muted">#A29A88</color>
+
+    <!-- Light Mode - Surface Variants -->
+    <color name="light_surface_container">#EDE8D9</color>
+    <color name="light_surface_container_high">#E6E0CE</color>
+    <color name="light_surface_container_highest">#DFD9C3</color>
+
+    <!-- Light Mode - Borders & Dividers -->
+    <color name="light_outline">#C9C2B0</color>
+    <color name="light_outline_variant">#D4CDC7</color>
+
+    <!-- Light Mode - State Colors -->
+    <color name="light_error">#BA1A1A</color>
+    <color name="light_error_container">#FFDAD6</color>
+    <color name="light_success">#2E7D32</color>
+    <color name="light_success_container">#D4F6D8</color>
+
+    <!-- Standard Colors -->
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="transparent">#00000000</color>
+</resources>

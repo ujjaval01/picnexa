@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PICNEXA Dark Mode Theme -->
+    <style name="Theme.Picnexa" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Primary Brand Color -->
+        <item name="colorPrimary">@color/dark_warm_gold</item>
+        <item name="colorPrimaryDark">@color/dark_warm_gold</item>
+        <item name="colorPrimaryVariant">@color/dark_antique_gold</item>
+        <item name="colorOnPrimary">@color/dark_deep_charcoal</item>
+
+        <!-- Secondary Brand Color -->
+        <item name="colorSecondary">@color/dark_sage</item>
+        <item name="colorSecondaryVariant">@color/dark_olive</item>
+        <item name="colorOnSecondary">@color/dark_deep_charcoal</item>
+
+        <!-- Tertiary Brand Color -->
+        <item name="colorTertiary">@color/dark_amber_glow</item>
+        <item name="colorOnTertiary">@color/dark_deep_charcoal</item>
+
+        <!-- Background -->
+        <item name="android:colorBackground">@color/dark_deep_charcoal</item>
+        <item name="colorOnBackground">@color/dark_text_primary</item>
+
+        <!-- Surface -->
+        <item name="colorSurface">@color/dark_near_black</item>
+        <item name="colorSurfaceVariant">@color/dark_elevated_surface</item>
+        <item name="colorOnSurface">@color/dark_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/dark_text_secondary</item>
+
+        <!-- Outline -->
+        <item name="android:textColorPrimary">@color/dark_text_primary</item>
+        <item name="android:textColorSecondary">@color/dark_text_secondary</item>
+        <item name="android:textColorTertiary">@color/dark_text_muted</item>
+
+        <!-- Status Bar -->
+        <item name="android:statusBarColor">@color/dark_deep_charcoal</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+        <!-- Navigation Bar -->
+        <item name="android:navigationBarColor">@color/dark_deep_charcoal</item>
+        <item name="android:windowLightNavigationBar">false</item>
+
+        <!-- Error -->
+        <item name="colorError">@color/dark_error</item>
+        <item name="colorOnError">@color/dark_deep_charcoal</item>
+
+        <!-- Misc -->
+        <item name="android:windowBackground">@color/dark_deep_charcoal</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowFullscreen">false</item>
+    </style>
+
+    <!-- Splash Screen Dark Theme -->
+    <style name="Theme.Picnexa.Splash" parent="Theme.Picnexa">
+        <item name="android:windowBackground">@drawable/splash_background_dark</item>
+        <item name="android:statusBarColor">@color/dark_deep_charcoal</item>
+        <item name="android:navigationBarColor">@color/dark_deep_charcoal</item>
+    </style>
+
+    <!-- Immersive Dark Theme -->
+    <style name="Theme.Picnexa.Immersive" parent="Theme.Picnexa">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- Transparent Theme for Overlays -->
+    <style name="Theme.Picnexa.Transparent" parent="Theme.Picnexa">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowShowWallpaper">true</item>
+    </style>
+
+    <!-- Dark Dialog Theme -->
+    <style name="Theme.Picnexa.Dialog" parent="Theme.Material3.Dark.Dialog">
+        <item name="colorPrimary">@color/dark_warm_gold</item>
+        <item name="colorSecondary">@color/dark_sage</item>
+        <item name="colorSurface">@color/dark_elevated_surface</item>
+        <item name="colorOnSurface">@color/dark_text_primary</item>
+        <item name="colorOnPrimary">@color/dark_deep_charcoal</item>
+        <item name="android:windowBackground">@color/dark_elevated_surface</item>
+        <item name="android:textColorPrimary">@color/dark_text_primary</item>
+    </style>
+</resources>
