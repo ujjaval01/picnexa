@@ -26,7 +26,8 @@ data class AlbumItem(
     val title: String,
     val coverUrl: String,
     val itemCount: Int,
-    val type: String = "standard"
+    val type: String = "standard",
+    val isVideo: Boolean = false
 )
 
 data class MemoryCollection(
@@ -62,19 +63,10 @@ data class StorageBreakdown(
     val largeFilesCount: Int = 19
 )
 
-data class AIToolItem(
-    val id: String,
-    val name: String,
-    val description: String,
-    val badge: String = "Ready",
-    val count: Int = 0,
-    val category: String = "Optimization"
-)
-
 object SampleDataProvider {
 
     val sampleMediaList = listOf(
-        // Today Group - matching reference design
+        // Today Group
         MediaItem(
             id = "1",
             title = "Ocean Sunset Waves",
@@ -191,15 +183,24 @@ object SampleDataProvider {
         )
     )
 
+    // Primary Albums matching reference image exactly
     val sampleAlbums = listOf(
-        AlbumItem("camera", "Camera", "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600", 1248, "camera"),
-        AlbumItem("screenshots", "Screenshots", "https://images.unsplash.com/photo-1552053831-71594a27632d?w=600", 312, "screenshots"),
-        AlbumItem("downloads", "Downloads", "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600", 89, "downloads"),
-        AlbumItem("videos", "Videos", "https://images.unsplash.com/photo-1426604966848-d7adac402bff?w=600", 145, "videos"),
-        AlbumItem("favorites", "Favorites", "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=600", 98, "favorites"),
-        AlbumItem("whatsapp", "WhatsApp Media", "https://images.unsplash.com/photo-1470240731273-7821a6eeb6bd?w=600", 420, "whatsapp"),
-        AlbumItem("people", "People & Faces", "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=600", 18, "people"),
-        AlbumItem("places", "Places & Map", "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600", 34, "places")
+        AlbumItem("camera", "Camera", "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&auto=format&fit=crop", 1248, "camera"),
+        AlbumItem("videos", "Videos", "https://images.unsplash.com/photo-1426604966848-d7adac402bff?w=800&auto=format&fit=crop", 214, "videos", isVideo = true),
+        AlbumItem("screenshots", "Screenshots", "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=800&auto=format&fit=crop", 328, "screenshots"),
+        AlbumItem("favorites", "Favorites", "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800&auto=format&fit=crop", 186, "favorites"),
+        AlbumItem("people", "People", "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop", 42, "people"),
+        AlbumItem("places", "Places", "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800&auto=format&fit=crop", 18, "places")
+    )
+
+    // App & Category Albums under "More Albums"
+    val moreAlbums = listOf(
+        AlbumItem("whatsapp_img", "WhatsApp Images", "https://images.unsplash.com/photo-1611746872915-64382b5c76da?w=800&auto=format&fit=crop", 420, "whatsapp"),
+        AlbumItem("whatsapp_vid", "WhatsApp Videos", "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=800&auto=format&fit=crop", 85, "whatsapp", isVideo = true),
+        AlbumItem("instagram", "Instagram", "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=800&auto=format&fit=crop", 310, "instagram"),
+        AlbumItem("map_locations", "Map & Locations", "https://images.unsplash.com/photo-1524661135-423995f22d0b?w=800&auto=format&fit=crop", 54, "map"),
+        AlbumItem("downloads", "Downloads", "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&auto=format&fit=crop", 89, "downloads"),
+        AlbumItem("snapchat", "Snapchat", "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800&auto=format&fit=crop", 64, "snapchat")
     )
 
     val sampleMemories = listOf(
@@ -214,18 +215,4 @@ object SampleDataProvider {
     )
 
     val sampleStorage = StorageBreakdown()
-
-    val sampleAITools = listOf(
-        AIToolItem("duplicates", "Find Duplicates", "Locate exact and identical photo copies", "142 files", 142, "Storage"),
-        AIToolItem("similar", "Similar Photos", "Group burst shots and near-duplicates", "86 files", 86, "Storage"),
-        AIToolItem("blurry", "Blurred Photos", "Identify out-of-focus or motion-blurred shots", "38 files", 38, "Storage"),
-        AIToolItem("best_shots", "Best Shots AI", "Auto-select top quality images from events", "Recommended", 24, "Quality"),
-        AIToolItem("ai_search", "Semantic Search", "Search photos by natural descriptions", "Active", 0, "Discovery"),
-        AIToolItem("objects", "Object Recognition", "Categorize by cars, animals, food, architecture", "48 tags", 48, "Discovery"),
-        AIToolItem("faces", "Face Detection", "Group photos by recognized people", "18 people", 18, "People"),
-        AIToolItem("ocr", "Text Recognition (OCR)", "Extract searchable text from receipts & notes", "112 documents", 112, "Utility"),
-        AIToolItem("privacy", "Privacy Checker", "Scan for exposed IDs, cards, sensitive data", "3 flags", 3, "Security"),
-        AIToolItem("categorization", "Smart Categorization", "Auto-sort into Receipts, Screenshots, Travel", "Organized", 0, "Organization"),
-        AIToolItem("descriptions", "AI Scene Description", "Generate rich AI descriptions for photos", "Active", 0, "AI")
-    )
 }
