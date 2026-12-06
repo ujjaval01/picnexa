@@ -1,8 +1,11 @@
 package com.uv.picnexa.features.gallery
 
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,17 +15,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -32,6 +37,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -41,14 +48,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.uv.picnexa.core.design.PicnexaActionButton
 import com.uv.picnexa.core.design.PicnexaBrandLogo
+import com.uv.picnexa.core.design.PicnexaEmptyState
 import com.uv.picnexa.core.design.PicnexaFilterChip
+import com.uv.picnexa.core.design.PicnexaGlassBackground
 import com.uv.picnexa.core.design.PicnexaMediaCard
+import com.uv.picnexa.core.design.PicnexaSelectionActionBar
 import com.uv.picnexa.core.theme.brandGold
-import com.uv.picnexa.data.media.SampleDataProvider
+import com.uv.picnexa.data.media.DeviceMediaFetcher
+import com.uv.picnexa.data.media.LocalGalleryStore
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -56,172 +69,313 @@ fun PhotosScreen(
     onPhotoClick: (mediaId: String, mediaList: List<String>, initialIndex: Int) -> Unit,
     onSearchClick: () -> Unit,
     onSelectionMode: () -> Unit,
+    initialFilter: String = "All",
+    onBackClick: (() -> Unit)? = null,
+    onSelectionModeChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var selectedFilter by remember { mutableStateOf("All") }
+    val context = LocalContext.current
+    var selectedFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     val gridColumns by remember { mutableIntStateOf(3) }
     var isSelectionMode by remember { mutableStateOf(false) }
     val selectedMediaIds = remember { mutableStateListOf<String>() }
 
-    val allMedia = SampleDataProvider.sampleMediaList.filter { !it.isTrash && !it.isVault }
+    var hasPermission by remember { mutableStateOf(DeviceMediaFetcher.hasMediaPermission(context)) }
+    val allMedia by LocalGalleryStore.activeMedia.collectAsState()
 
-    val filteredMedia = when (selectedFilter) {
-        "Photos" -> allMedia.filter { !it.isVideo }
-        "Videos" -> allMedia.filter { it.isVideo }
-        "Favorites" -> allMedia.filter { it.isFavorite }
-        else -> allMedia
+    // Permission Launcher
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        hasPermission = DeviceMediaFetcher.hasMediaPermission(context)
+        LocalGalleryStore.ensureInitialized(context, forceRefresh = hasPermission)
     }
 
-    val groupedMedia = filteredMedia.groupBy { it.groupDate }
+    LaunchedEffect(Unit) {
+        LocalGalleryStore.ensureInitialized(context)
+        if (!hasPermission) {
+            val permissionsToRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                arrayOf(
+                    android.Manifest.permission.READ_MEDIA_IMAGES,
+                    android.Manifest.permission.READ_MEDIA_VIDEO
+                )
+            } else {
+                arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+            permissionLauncher.launch(permissionsToRequest)
+        }
+    }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                tonalElevation = 0.dp
-            ) {
-                Column(modifier = Modifier.padding(top = 8.dp)) {
-                    // Top Header matching reference design
+    val filteredMedia = remember(allMedia, selectedFilter) {
+        when (selectedFilter) {
+            "Photos" -> allMedia.filter { !it.isVideo }
+            "Videos" -> allMedia.filter { it.isVideo }
+            "Favorites" -> allMedia.filter { it.isFavorite }
+            else -> allMedia
+        }
+    }
+
+    val mediaIdToIndex = remember(filteredMedia) {
+        filteredMedia.withIndex().associate { (idx, item) -> item.id to idx }
+    }
+    val mediaIdList = remember(filteredMedia) {
+        filteredMedia.map { it.id }
+    }
+    val groupedMedia = remember(filteredMedia) {
+        filteredMedia.groupBy { it.groupDate }
+    }
+    val selectedItems = remember(filteredMedia, selectedMediaIds.toList()) {
+        filteredMedia.filter { it.id in selectedMediaIds }
+    }
+
+    LaunchedEffect(isSelectionMode, selectedMediaIds.size) {
+        onSelectionModeChange(isSelectionMode && selectedMediaIds.isNotEmpty())
+    }
+
+    BackHandler(enabled = isSelectionMode) {
+        isSelectionMode = false
+        selectedMediaIds.clear()
+    }
+
+    PicnexaGlassBackground(modifier = modifier) {
+        Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                Surface(
+                    color = Color.Transparent,
+                    tonalElevation = 0.dp
+                ) {
+                if (onBackClick != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Brand Logo: Mountain Icon + PICNEXA text
-                        PicnexaBrandLogo()
+                        IconButton(onClick = onBackClick) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        Text(
+                            text = "$initialFilter (${filteredMedia.size})",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                } else {
+                    Column(modifier = Modifier.padding(top = 8.dp)) {
+                        // Header Bar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            PicnexaBrandLogo()
 
-                        // Right icons: Search + Notification Bell
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onSearchClick) {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = "Search",
-                                    tint = Color(0xFF25251F),
-                                    modifier = Modifier.padding(2.dp)
-                                )
-                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = onSearchClick) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = "Search",
+                                        tint = MaterialTheme.colorScheme.onBackground,
+                                        modifier = Modifier.padding(2.dp)
+                                    )
+                                }
 
-                            IconButton(onClick = { }) {
-                                Icon(
-                                    imageVector = Icons.Default.NotificationsNone,
-                                    contentDescription = "Notifications",
-                                    tint = Color(0xFF25251F),
-                                    modifier = Modifier.padding(2.dp)
-                                )
+                                IconButton(onClick = { }) {
+                                    Icon(
+                                        imageVector = Icons.Default.NotificationsNone,
+                                        contentDescription = "Notifications",
+                                        tint = MaterialTheme.colorScheme.onBackground,
+                                        modifier = Modifier.padding(2.dp)
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
 
-                    // Filter Chips Bar (All, Photos, Videos, Favorites)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        listOf("All", "Photos", "Videos", "Favorites").forEach { filter ->
-                            PicnexaFilterChip(
-                                selected = selectedFilter == filter,
-                                onClick = { selectedFilter = filter },
-                                label = filter
-                            )
+                        // Filter Chips Bar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            listOf("All", "Photos", "Videos", "Favorites").forEach { filter ->
+                                PicnexaFilterChip(
+                                    selected = selectedFilter == filter,
+                                    onClick = { selectedFilter = filter },
+                                    label = filter
+                                )
+                            }
                         }
                     }
                 }
             }
         },
-        bottomBar = {
-            // Selection mode bottom toolbar if active
-            AnimatedVisibility(visible = isSelectionMode) {
+        bottomBar = { }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
+        ) {
+            // Permission request banner if permission is not yet granted
+            if (!hasPermission) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 8.dp,
+                    color = Color(0xFFF2EEDF),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "${selectedMediaIds.size} Selected",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = brandGold()
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Storage Permission Required",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF25251F)
+                            )
+                            Text(
+                                text = "Grant permission to view real photos and videos from your device.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF777365)
+                            )
+                        }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            IconButton(onClick = { }) {
-                                Icon(Icons.Default.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.onSurface)
-                            }
-                            IconButton(onClick = { }) {
-                                Icon(Icons.Default.Favorite, contentDescription = "Favorite", tint = brandGold())
-                            }
-                            IconButton(onClick = { }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
-                            }
-                            IconButton(onClick = {
-                                isSelectionMode = false
-                                selectedMediaIds.clear()
-                            }) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = "Done", tint = brandGold())
-                            }
+                        PicnexaActionButton(
+                            text = "Grant",
+                            onClick = {
+                                val permissionsToRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    arrayOf(
+                                        android.Manifest.permission.READ_MEDIA_IMAGES,
+                                        android.Manifest.permission.READ_MEDIA_VIDEO
+                                    )
+                                } else {
+                                    arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                                }
+                                permissionLauncher.launch(permissionsToRequest)
+                            },
+                            isPrimary = true
+                        )
+                    }
+                }
+            }
+
+            if (filteredMedia.isEmpty()) {
+                PicnexaEmptyState(
+                    title = "No Photos Found",
+                    description = "No media files were found on your device.",
+                    icon = Icons.Default.PhotoLibrary,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(gridColumns),
+                    contentPadding = PaddingValues(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = 8.dp,
+                        bottom = 90.dp
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    groupedMedia.forEach { (dateHeader, items) ->
+                        item(
+                            key = "header_$dateHeader",
+                            contentType = "header",
+                            span = { GridItemSpan(gridColumns) }
+                        ) {
+                            Text(
+                                text = dateHeader,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.3).sp
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp, start = 2.dp)
+                            )
+                        }
+
+                        items(
+                            items = items,
+                            key = { it.id },
+                            contentType = { if (it.isVideo) "video" else "image" }
+                        ) { media ->
+                            val selectionIdx = selectedMediaIds.indexOf(media.id)
+                            val isSelected = selectionIdx >= 0
+                            PicnexaMediaCard(
+                                media = media,
+                                onClick = {
+                                    val index = mediaIdToIndex[media.id] ?: 0
+                                    onPhotoClick(media.id, mediaIdList, index)
+                                },
+                                isSelectionMode = isSelectionMode,
+                                isSelected = isSelected,
+                                selectionNumber = if (isSelected) selectionIdx + 1 else null,
+                                onSelectToggle = {
+                                    if (isSelected) {
+                                        selectedMediaIds.remove(media.id)
+                                        if (selectedMediaIds.isEmpty()) isSelectionMode = false
+                                    } else {
+                                        selectedMediaIds.add(media.id)
+                                    }
+                                },
+                                onLongClick = {
+                                    isSelectionMode = true
+                                    if (!isSelected) selectedMediaIds.add(media.id)
+                                }
+                            )
                         }
                     }
                 }
             }
         }
-    ) { innerPadding ->
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(gridColumns),
-            contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = innerPadding.calculateTopPadding() + 8.dp,
-                bottom = innerPadding.calculateBottomPadding() + 16.dp
-            ),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            groupedMedia.forEach { (dateHeader, items) ->
-                item(span = { GridItemSpan(gridColumns) }) {
-                    Text(
-                        text = dateHeader,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.3).sp
-                        ),
-                        color = Color(0xFF25251F),
-                        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp, start = 2.dp)
-                    )
-                }
+        }
 
-                items(items) { media ->
-                    val isSelected = selectedMediaIds.contains(media.id)
-                    PicnexaMediaCard(
-                        media = media,
-                        onClick = {
-                            val index = filteredMedia.indexOf(media)
-                            onPhotoClick(media.id, filteredMedia.map { it.id }, index)
-                        },
-                        isSelectionMode = isSelectionMode,
-                        isSelected = isSelected,
-                        onSelectToggle = {
-                            if (isSelected) selectedMediaIds.remove(media.id) else selectedMediaIds.add(media.id)
-                        }
-                    )
+        PicnexaSelectionActionBar(
+            selectedItems = selectedItems,
+            totalCount = filteredMedia.size,
+            onSelectAll = {
+                if (selectedMediaIds.size == filteredMedia.size) {
+                    selectedMediaIds.clear()
+                    isSelectionMode = false
+                } else {
+                    selectedMediaIds.clear()
+                    selectedMediaIds.addAll(filteredMedia.map { it.id })
                 }
-            }
+            },
+            onClearSelection = {
+                selectedMediaIds.clear()
+                isSelectionMode = false
+            },
+            onToggleFavorite = { itemsToFav, fav ->
+                LocalGalleryStore.setFavoriteForIds(itemsToFav.map { it.id }.toSet(), fav)
+            },
+            onDeleteSelected = { itemsToDelete ->
+                LocalGalleryStore.moveMultipleToTrash(itemsToDelete.map { it.id }.toSet())
+                selectedMediaIds.clear()
+                isSelectionMode = false
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp)
+        )
         }
     }
 }
