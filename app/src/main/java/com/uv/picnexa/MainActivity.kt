@@ -12,18 +12,27 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.uv.picnexa.core.navigation.PicnexaNavHost
+import com.uv.picnexa.core.theme.AppThemeController
 import com.uv.picnexa.core.theme.PicnexaTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppThemeController.init(this)
         setContent {
-            PicnexaTheme {
-                PicnexaNavHost()
+            val isDark by AppThemeController.isDarkTheme.collectAsState()
+            PicnexaTheme(darkTheme = isDark) {
+                PicnexaNavHost(
+                    onToggleTheme = {
+                        AppThemeController.setDarkTheme(this, !isDark)
+                    }
+                )
             }
         }
     }
