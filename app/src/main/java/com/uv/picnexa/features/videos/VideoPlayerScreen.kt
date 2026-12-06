@@ -1,5 +1,7 @@
 package com.uv.picnexa.features.videos
 
+import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,16 +19,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,25 +46,65 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem as ExoMediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import com.uv.picnexa.core.theme.brandGold
+import com.uv.picnexa.data.media.DeviceMediaFetcher
 import com.uv.picnexa.data.media.SampleDataProvider
 
+@OptIn(UnstableApi::class)
 @Composable
 fun VideoPlayerScreen(
     mediaId: String,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val media = SampleDataProvider.sampleMediaList.find { it.id == mediaId } ?: SampleDataProvider.sampleMediaList.first()
+    val context = LocalContext.current
+    val decodedVideoUri = remember(mediaId) { Uri.decode(mediaId) }
+
+    val realMedia = remember {
+        if (DeviceMediaFetcher.hasMediaPermission(context)) {
+            DeviceMediaFetcher.fetchDeviceMedia(context)
+        } else emptyList()
+    }
+
+    val media = remember(decodedVideoUri, realMedia) {
+        realMedia.find { it.id == decodedVideoUri }
+            ?: SampleDataProvider.sampleMediaList.find { it.id == decodedVideoUri }
+            ?: SampleDataProvider.sampleMediaList.first()
+    }
 
     var isPlaying by remember { mutableStateOf(true) }
-    var progress by remember { mutableFloatStateOf(0.35f) }
+    var progress by remember { mutableFloatStateOf(0f) }
     var showControls by remember { mutableStateOf(true) }
     var speed by remember { mutableStateOf("1.0x") }
+
+    // Initialize ExoPlayer for real video playback
+    val exoPlayer = remember(context, decodedVideoUri) {
+        ExoPlayer.Builder(context).build().apply {
+            try {
+                val mediaItem = ExoMediaItem.fromUri(Uri.parse(decodedVideoUri))
+                setMediaItem(mediaItem)
+                prepare()
+                playWhenReady = true
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    DisposableEffect(exoPlayer) {
+        onDispose {
+            exoPlayer.release()
+        }
+    }
 
     Box(
         modifier = modifier
@@ -70,10 +112,14 @@ fun VideoPlayerScreen(
             .background(Color.Black)
             .clickable { showControls = !showControls }
     ) {
-        // Video Preview Background Frame
-        AsyncImage(
-            model = media.url,
-            contentDescription = media.title,
+        // ExoPlayer View for real videos
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    player = exoPlayer
+                    useController = false
+                }
+            },
             modifier = Modifier.fillMaxSize()
         )
 
@@ -85,7 +131,14 @@ fun VideoPlayerScreen(
             modifier = Modifier.align(Alignment.Center)
         ) {
             Surface(
-                onClick = { isPlaying = !isPlaying },
+                onClick = {
+                    if (isPlaying) {
+                        exoPlayer.pause()
+                    } else {
+                        exoPlayer.play()
+                    }
+                    isPlaying = !isPlaying
+                },
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = 0.6f),
                 modifier = Modifier.size(72.dp)
@@ -137,7 +190,7 @@ fun VideoPlayerScreen(
                         )
                     }
 
-                    IconButton(onClick = { /* More options */ }) {
+                    IconButton(onClick = { }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "More", tint = Color.White)
                     }
                 }
@@ -162,7 +215,7 @@ fun VideoPlayerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "00:38", color = Color.White, fontSize = 12.sp)
+                    Text(text = "00:00", color = Color.White, fontSize = 12.sp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Slider(
                         value = progress,
@@ -187,10 +240,10 @@ fun VideoPlayerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { /* Volume toggle */ }) {
-                            Icon(Icons.Default.VolumeUp, contentDescription = "Volume", tint = Color.White)
+                        IconButton(onClick = { }) {
+                            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Volume", tint = Color.White)
                         }
-                        IconButton(onClick = { /* Brightness slider */ }) {
+                        IconButton(onClick = { }) {
                             Icon(Icons.Default.Brightness6, contentDescription = "Brightness", tint = Color.White)
                         }
                     }
@@ -202,12 +255,19 @@ fun VideoPlayerScreen(
                             "2.0x" -> "0.5x"
                             else -> "1.0x"
                         }
+                        val pitchSpeed = when (speed) {
+                            "1.5x" -> 1.5f
+                            "2.0x" -> 2.0f
+                            "0.5x" -> 0.5f
+                            else -> 1.0f
+                        }
+                        exoPlayer.setPlaybackSpeed(pitchSpeed)
                     }) {
                         Text(text = speed, color = brandGold(), fontWeight = FontWeight.Bold)
                     }
 
                     Row {
-                        IconButton(onClick = { /* Share */ }) {
+                        IconButton(onClick = { }) {
                             Icon(Icons.Default.Share, contentDescription = "Share", tint = Color.White)
                         }
                         IconButton(onClick = { onClose() }) {
