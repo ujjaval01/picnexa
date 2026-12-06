@@ -1,5 +1,6 @@
 package com.uv.picnexa.features.albums
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,33 +10,45 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.uv.picnexa.core.design.PicnexaAlbumCard
-import com.uv.picnexa.core.design.PicnexaTopBar
+import com.uv.picnexa.core.design.PicnexaGlassBackground
 import com.uv.picnexa.core.theme.brandGold
 import com.uv.picnexa.data.media.AlbumItem
+import com.uv.picnexa.data.media.LocalGalleryStore
 import com.uv.picnexa.data.media.SampleDataProvider
+import java.util.Locale
 
 @Composable
 fun AlbumsScreen(
@@ -43,60 +56,151 @@ fun AlbumsScreen(
     onCreateAlbum: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val albums = remember { mutableStateListOf(*SampleDataProvider.sampleAlbums.toTypedArray()) }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        LocalGalleryStore.ensureInitialized(context)
+    }
+    val activeMedia by LocalGalleryStore.activeMedia.collectAsState()
+
+    val displayAlbums = remember(activeMedia) {
+        if (activeMedia.isNotEmpty()) {
+            activeMedia
+                .groupBy { it.location }
+                .mapNotNull { (bucketName, items) ->
+                    val first = items.firstOrNull() ?: return@mapNotNull null
+                    AlbumItem(
+                        id = bucketName,
+                        title = bucketName,
+                        coverUrl = first.url,
+                        itemCount = items.size,
+                        type = bucketName.lowercase(Locale.getDefault()),
+                        isVideo = items.any { it.isVideo }
+                    )
+                }
+                .sortedByDescending { it.itemCount }
+        } else {
+            SampleDataProvider.sampleAlbums
+        }
+    }
+
+    val mainAlbums = displayAlbums.take(6)
+    val moreAlbums = displayAlbums.drop(6)
+
     var showCreateDialog by remember { mutableStateOf(false) }
     var newAlbumTitle by remember { mutableStateOf("") }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            PicnexaTopBar(
-                title = "Albums",
-                actions = {
-                    TextButton(onClick = { showCreateDialog = true }) {
+    PicnexaGlassBackground(modifier = modifier) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                Surface(
+                    color = Color.Transparent,
+                    tonalElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Text(
-                            text = "+ New Album",
-                            color = brandGold(),
-                            fontWeight = FontWeight.Bold
+                            text = "Albums",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.5).sp
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
                         )
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { }) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "Search Albums",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+
+                            IconButton(onClick = { showCreateDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "New Album",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
                     }
                 }
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showCreateDialog = true },
-                containerColor = brandGold(),
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Create Album")
             }
-        }
-    ) { innerPadding ->
+        ) { innerPadding ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = innerPadding.calculateTopPadding() + 8.dp,
-                bottom = innerPadding.calculateBottomPadding() + 80.dp
+                bottom = innerPadding.calculateBottomPadding() + 24.dp
             ),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            items(albums) { album ->
+            // Main Albums Grid
+            items(mainAlbums) { album ->
                 PicnexaAlbumCard(
                     album = album,
                     onClick = { onAlbumClick(album.id) }
                 )
+            }
+
+            // More Albums Section Header (if more albums exist)
+            if (moreAlbums.isNotEmpty()) {
+                item(span = { GridItemSpan(2) }) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { }
+                            .padding(top = 16.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "More Albums",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "More Albums",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                items(moreAlbums) { album ->
+                    PicnexaAlbumCard(
+                        album = album,
+                        onClick = { onAlbumClick(album.id) }
+                    )
+                }
             }
         }
 
         if (showCreateDialog) {
             AlertDialog(
                 onDismissRequest = { showCreateDialog = false },
-                title = { Text("Create New Album") },
+                title = { Text("Create New Album", fontWeight = FontWeight.Bold) },
                 text = {
                     Column {
                         Text(
@@ -116,19 +220,7 @@ fun AlbumsScreen(
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            if (newAlbumTitle.isNotBlank()) {
-                                albums.add(
-                                    AlbumItem(
-                                        id = "custom_${System.currentTimeMillis()}",
-                                        title = newAlbumTitle,
-                                        coverUrl = "https://picsum.photos/seed/${newAlbumTitle.hashCode()}/600/600",
-                                        itemCount = 0,
-                                        type = "custom"
-                                    )
-                                )
-                                newAlbumTitle = ""
-                                showCreateDialog = false
-                            }
+                            showCreateDialog = false
                         }
                     ) {
                         Text("Create", color = brandGold(), fontWeight = FontWeight.Bold)
@@ -140,6 +232,7 @@ fun AlbumsScreen(
                     }
                 }
             )
+        }
         }
     }
 }
