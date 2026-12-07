@@ -163,11 +163,7 @@ fun PicnexaNavHost(
                         onAlbumClick = { albumId ->
                             val encodedAlbumId = Uri.encode(albumId)
                             navController.navigate("${NavRoutes.ALBUM_DETAIL}/$encodedAlbumId")
-                        },
-                        onMoreAlbumsClick = {
-                            navController.navigate(NavRoutes.MORE_ALBUMS)
-                        },
-                        onCreateAlbum = { /* handled internally */ }
+                        }
                     )
                 }
 

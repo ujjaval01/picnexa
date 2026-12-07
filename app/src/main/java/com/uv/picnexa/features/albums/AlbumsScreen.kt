@@ -1,11 +1,7 @@
 package com.uv.picnexa.features.albums
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,17 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -32,11 +25,12 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,12 +62,16 @@ import com.uv.picnexa.data.media.LocalGalleryStore
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+enum class AlbumSortType {
+    MOST_ITEMS,
+    NAME_ASC,
+    NAME_DESC
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun AlbumsScreen(
     onAlbumClick: (albumId: String) -> Unit,
-    onMoreAlbumsClick: () -> Unit,
-    onCreateAlbum: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -82,10 +80,11 @@ fun AlbumsScreen(
     }
     val activeMedia by LocalGalleryStore.activeMedia.collectAsState()
 
-    val customAlbums = remember { mutableStateListOf<AlbumItem>() }
+    var sortType by remember { mutableStateOf(AlbumSortType.MOST_ITEMS) }
+    var showSortMenu by remember { mutableStateOf(false) }
 
-    val displayAlbums = remember(activeMedia, customAlbums) {
-        val storeAlbums = if (activeMedia.isNotEmpty()) {
+    val allAlbums = remember(activeMedia) {
+        if (activeMedia.isNotEmpty()) {
             activeMedia
                 .groupBy { it.location }
                 .mapNotNull { (bucketName, items) ->
@@ -99,26 +98,26 @@ fun AlbumsScreen(
                         isVideo = items.any { it.isVideo }
                     )
                 }
-                .sortedByDescending { it.itemCount }
         } else {
             emptyList()
         }
-        (customAlbums + storeAlbums).distinctBy { it.id }
     }
 
-    val mainAlbums = displayAlbums.take(6)
-    val moreAlbumsList = displayAlbums.drop(6)
-    val moreAlbumsRow = moreAlbumsList.take(3) // 3 items in single row for 3-column section
+    val displayAlbums = remember(allAlbums, sortType) {
+        when (sortType) {
+            AlbumSortType.MOST_ITEMS -> allAlbums.sortedByDescending { it.itemCount }
+            AlbumSortType.NAME_ASC -> allAlbums.sortedBy { it.title.lowercase(Locale.getDefault()) }
+            AlbumSortType.NAME_DESC -> allAlbums.sortedByDescending { it.title.lowercase(Locale.getDefault()) }
+        }
+    }
 
     // Selection Mode States
     var isSelectionMode by remember { mutableStateOf(false) }
     val selectedAlbumIds = remember { mutableStateListOf<String>() }
 
     // Dialog States
-    var showCreateDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
-    var newAlbumTitle by remember { mutableStateOf("") }
     var isRefreshing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
@@ -199,14 +198,43 @@ fun AlbumsScreen(
                                 color = MaterialTheme.colorScheme.onBackground
                             )
 
-                            // Top Bar Right Icon: ONLY '+' icon (Search icon removed as requested)
-                            IconButton(onClick = { showCreateDialog = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "New Album",
-                                    tint = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.size(28.dp)
-                                )
+                            // Top Bar Right Icon: Sort Button
+                            Box {
+                                IconButton(onClick = { showSortMenu = true }) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                                        contentDescription = "Sort Albums",
+                                        tint = MaterialTheme.colorScheme.onBackground,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+
+                                DropdownMenu(
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Most Items") },
+                                        onClick = {
+                                            sortType = AlbumSortType.MOST_ITEMS
+                                            showSortMenu = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Name (A-Z)") },
+                                        onClick = {
+                                            sortType = AlbumSortType.NAME_ASC
+                                            showSortMenu = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Name (Z-A)") },
+                                        onClick = {
+                                            sortType = AlbumSortType.NAME_DESC
+                                            showSortMenu = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -238,8 +266,9 @@ fun AlbumsScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
+                    // ALL Albums in 2-column (2*2) Grid
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(6), // Span-based 6-column grid: 3-spans = 2 columns, 2-spans = 3 columns
+                        columns = GridCells.Fixed(2),
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
@@ -250,24 +279,22 @@ fun AlbumsScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        // Main Albums (2-column grid -> span 3)
-                        items(mainAlbums, span = { GridItemSpan(3) }) { album ->
+                        items(displayAlbums) { album ->
                             val isSelected = selectedAlbumIds.contains(album.id)
                             Box(
-                                modifier = Modifier
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (isSelectionMode) {
-                                                if (isSelected) selectedAlbumIds.remove(album.id) else selectedAlbumIds.add(album.id)
-                                            } else {
-                                                onAlbumClick(album.id)
-                                            }
-                                        },
-                                        onLongClick = {
-                                            isSelectionMode = true
-                                            if (!isSelected) selectedAlbumIds.add(album.id)
+                                modifier = Modifier.combinedClickable(
+                                    onClick = {
+                                        if (isSelectionMode) {
+                                            if (isSelected) selectedAlbumIds.remove(album.id) else selectedAlbumIds.add(album.id)
+                                        } else {
+                                            onAlbumClick(album.id)
                                         }
-                                    )
+                                    },
+                                    onLongClick = {
+                                        isSelectionMode = true
+                                        if (!isSelected) selectedAlbumIds.add(album.id)
+                                    }
+                                )
                             ) {
                                 PicnexaAlbumCard(
                                     album = album,
@@ -293,131 +320,8 @@ fun AlbumsScreen(
                                 }
                             }
                         }
-
-                        // More Albums Header (Span 6)
-                        if (moreAlbumsList.isNotEmpty()) {
-                            item(span = { GridItemSpan(6) }) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onMoreAlbumsClick() }
-                                        .padding(top = 16.dp, bottom = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = "More Albums",
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontSize = 22.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = (-0.3).sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onBackground
-                                    )
-
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = "More Albums",
-                                        tint = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-
-                            // Secondary Albums in 3-column single row (span 2 -> 3 columns)
-                            items(moreAlbumsRow, span = { GridItemSpan(2) }) { album ->
-                                val isSelected = selectedAlbumIds.contains(album.id)
-                                Box(
-                                    modifier = Modifier.combinedClickable(
-                                        onClick = {
-                                            if (isSelectionMode) {
-                                                if (isSelected) selectedAlbumIds.remove(album.id) else selectedAlbumIds.add(album.id)
-                                            } else {
-                                                onAlbumClick(album.id)
-                                            }
-                                        },
-                                        onLongClick = {
-                                            isSelectionMode = true
-                                            if (!isSelected) selectedAlbumIds.add(album.id)
-                                        }
-                                    )
-                                ) {
-                                    PicnexaAlbumCard(
-                                        album = album,
-                                        onClick = {
-                                            if (isSelectionMode) {
-                                                if (isSelected) selectedAlbumIds.remove(album.id) else selectedAlbumIds.add(album.id)
-                                            } else {
-                                                onAlbumClick(album.id)
-                                            }
-                                        }
-                                    )
-
-                                    if (isSelectionMode && isSelected) {
-                                        Icon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = "Selected",
-                                            tint = brandGold(),
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(12.dp)
-                                                .size(28.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
-            }
-
-            // Create Album Dialog
-            if (showCreateDialog) {
-                AlertDialog(
-                    onDismissRequest = { showCreateDialog = false },
-                    title = { Text("Create New Album", fontWeight = FontWeight.Bold) },
-                    text = {
-                        Column {
-                            Text(
-                                text = "Enter a title for your new collection:",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedTextField(
-                                value = newAlbumTitle,
-                                onValueChange = { newAlbumTitle = it },
-                                label = { Text("Album Title") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                if (newAlbumTitle.isNotBlank()) {
-                                    val newAlbum = AlbumItem(
-                                        id = newAlbumTitle,
-                                        title = newAlbumTitle,
-                                        coverUrl = "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800",
-                                        itemCount = 0,
-                                        type = "custom"
-                                    )
-                                    customAlbums.add(0, newAlbum)
-                                    newAlbumTitle = ""
-                                    showCreateDialog = false
-                                }
-                            }
-                        ) {
-                            Text("Create", color = brandGold(), fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showCreateDialog = false }) {
-                            Text("Cancel")
-                        }
-                    }
-                )
             }
 
             // Info Dialog
@@ -430,7 +334,7 @@ fun AlbumsScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Title: ${sampleSelectedAlbum?.title ?: "Album"}")
                             Text("Item Count: ${sampleSelectedAlbum?.itemCount ?: 0} items")
-                            Text("Type: ${sampleSelectedAlbum?.type?.uppercase(Locale.getDefault()) ?: "CUSTOM"}")
+                            Text("Type: ${sampleSelectedAlbum?.type?.uppercase(Locale.getDefault()) ?: "ALBUM"}")
                             Text("Storage Location: /storage/emulated/0/DCIM/${sampleSelectedAlbum?.title ?: ""}")
                         }
                     },
@@ -451,7 +355,6 @@ fun AlbumsScreen(
                     confirmButton = {
                         TextButton(
                             onClick = {
-                                customAlbums.removeAll { selectedAlbumIds.contains(it.id) }
                                 selectedAlbumIds.clear()
                                 isSelectionMode = false
                                 showDeleteConfirmDialog = false
