@@ -409,7 +409,7 @@ fun PhotosScreen(
                         LazyRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(top = 4.dp, bottom = 2.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -679,7 +679,7 @@ fun PhotosScreen(
                     contentPadding = PaddingValues(
                         start = 14.dp,
                         end = 14.dp,
-                        top = 8.dp,
+                        top = 0.dp,
                         bottom = 90.dp
                     ),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -700,7 +700,7 @@ fun PhotosScreen(
                                     letterSpacing = (-0.3).sp
                                 ),
                                 color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp, start = 2.dp)
+                                modifier = Modifier.padding(top = 6.dp, bottom = 6.dp, start = 2.dp)
                             )
                         }
 
