@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,12 +30,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +53,10 @@ import com.uv.picnexa.core.theme.brandGold
 import com.uv.picnexa.data.media.AlbumItem
 import com.uv.picnexa.data.media.DeviceMediaFetcher
 import com.uv.picnexa.data.media.LocalGalleryStore
+import kotlinx.coroutines.launch
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumsScreen(
     onAlbumClick: (albumId: String) -> Unit,
@@ -90,6 +95,8 @@ fun AlbumsScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var newAlbumTitle by remember { mutableStateOf("") }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     PicnexaGlassBackground(modifier = modifier) {
         Scaffold(
@@ -140,6 +147,19 @@ fun AlbumsScreen(
                 }
             }
         ) { innerPadding ->
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                coroutineScope.launch {
+                    isRefreshing = true
+                    LocalGalleryStore.refreshMedia(context)
+                    isRefreshing = false
+                }
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
         if (displayAlbums.isEmpty()) {
             PicnexaEmptyState(
                 title = if (!DeviceMediaFetcher.hasMediaPermission(context)) "Permission Required" else "No Albums Yet",
@@ -149,9 +169,7 @@ fun AlbumsScreen(
                     "No photo or video albums found on your device."
                 },
                 icon = Icons.Default.PhotoLibrary,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
+                modifier = Modifier.fillMaxSize()
             )
         } else {
         LazyVerticalGrid(
@@ -159,8 +177,8 @@ fun AlbumsScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = innerPadding.calculateTopPadding() + 8.dp,
-                bottom = innerPadding.calculateBottomPadding() + 24.dp
+                top = 8.dp,
+                bottom = 24.dp
             ),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -211,6 +229,7 @@ fun AlbumsScreen(
                     )
                 }
             }
+        }
         }
         }
 

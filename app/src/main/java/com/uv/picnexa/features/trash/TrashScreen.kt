@@ -44,12 +44,14 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -86,6 +88,7 @@ private val TrashPurpleDeep = Color(0xFF6B4FE0)
 private val TrashCoralStart = Color(0xFFF05574)
 private val TrashCoralEnd = Color(0xFFD6385B)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrashScreen(
     onPhotoClick: (mediaId: String, mediaList: List<String>, initialIndex: Int) -> Unit,
@@ -104,6 +107,7 @@ fun TrashScreen(
     val selectedIds = remember { mutableStateListOf<String>() }
     var showEmptyConfirmDialog by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     var pendingRestoreIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -461,13 +465,24 @@ fun TrashScreen(
                         .fillMaxWidth()
                 )
             } else {
-                // 4-Column Grid matching reference
+                // 4-Column Grid matching reference with Pull-to-Refresh
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = {
+                        coroutineScope.launch {
+                            isRefreshing = true
+                            LocalGalleryStore.refreshMedia(context)
+                            isRefreshing = false
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     items(trashItems, key = { it.id }) { media ->
                         val isSelected = media.id in selectedIds
@@ -485,6 +500,7 @@ fun TrashScreen(
                             }
                         )
                     }
+                }
                 }
 
                 // Bottom Action Buttons: Restore | Delete Permanently

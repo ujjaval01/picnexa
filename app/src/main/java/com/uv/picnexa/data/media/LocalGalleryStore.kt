@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Local-only, in-memory reactive store for gallery media, favorites, and Recently Deleted / Trash.
@@ -39,6 +40,33 @@ object LocalGalleryStore {
 
     fun ensureInitialized(context: Context, forceRefresh: Boolean = false) {
         preloadAsync(context, forceRefresh)
+    }
+
+    suspend fun refreshMedia(context: Context) {
+        val appContext = context.applicationContext
+        val hasPermission = DeviceMediaFetcher.hasMediaPermission(appContext)
+        if (!hasPermission) {
+            _activeMedia.value = emptyList()
+            _trashMedia.value = emptyList()
+            initializedWithDeviceMedia = false
+            initialized = true
+            return
+        }
+        isLoading = true
+        try {
+            withContext(Dispatchers.IO) {
+                val source = DeviceMediaFetcher.fetchDeviceMedia(appContext)
+                initializedWithDeviceMedia = source.isNotEmpty()
+                val trashedIds = _trashMedia.value.map { it.id }.toSet()
+                val active = source.filter { !it.isTrash && !it.isVault && it.id !in trashedIds }
+                _activeMedia.value = active
+                _trashMedia.value = DeviceMediaFetcher.fetchTrashedDeviceMedia(appContext)
+                initialized = true
+                prewarmThumbnails(appContext, active)
+            }
+        } finally {
+            isLoading = false
+        }
     }
 
     fun preloadAsync(context: Context, forceRefresh: Boolean = false) {

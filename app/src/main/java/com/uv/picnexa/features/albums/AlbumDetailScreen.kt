@@ -12,9 +12,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +37,9 @@ import com.uv.picnexa.core.design.PicnexaSelectionActionBar
 import com.uv.picnexa.core.design.PicnexaTopBar
 import com.uv.picnexa.core.theme.brandGold
 import com.uv.picnexa.data.media.LocalGalleryStore
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumDetailScreen(
     albumId: String,
@@ -59,6 +64,9 @@ fun AlbumDetailScreen(
         albumMediaList.filter { it.id in selectedIds }
     }
 
+    val coroutineScope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
+
     BackHandler(enabled = isSelectionMode) {
         isSelectionMode = false
         selectedIds.clear()
@@ -80,6 +88,19 @@ fun AlbumDetailScreen(
                 )
             }
         ) { innerPadding ->
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = {
+                    coroutineScope.launch {
+                        isRefreshing = true
+                        LocalGalleryStore.refreshMedia(context)
+                        isRefreshing = false
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 contentPadding = PaddingValues(
@@ -90,9 +111,7 @@ fun AlbumDetailScreen(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
+                modifier = Modifier.fillMaxSize()
             ) {
                 items(albumMediaList) { media ->
                     val selectionIdx = selectedIds.indexOf(media.id)
@@ -120,6 +139,7 @@ fun AlbumDetailScreen(
                         }
                     )
                 }
+            }
             }
         }
 

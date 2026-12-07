@@ -43,21 +43,25 @@ import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,8 +88,9 @@ import com.uv.picnexa.core.theme.isDarkTheme
 import com.uv.picnexa.data.media.DeviceMediaFetcher
 import com.uv.picnexa.data.media.LocalGalleryStore
 import com.uv.picnexa.data.media.MediaStorageHelper
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun PhotosScreen(
     onPhotoClick: (mediaId: String, mediaList: List<String>, initialIndex: Int) -> Unit,
@@ -97,6 +102,8 @@ fun PhotosScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
     var selectedFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     val gridColumns by remember { mutableIntStateOf(3) }
     var isSelectionMode by remember { mutableStateOf(false) }
@@ -109,13 +116,19 @@ fun PhotosScreen(
         )
     }
     var dismissInstantDeleteBanner by remember { mutableStateOf(false) }
+    var manualPermissionClick by remember { mutableStateOf(false) }
+    var permissionLaunchTimeMs by remember { mutableLongStateOf(0L) }
     val allMedia by LocalGalleryStore.activeMedia.collectAsState()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasPermission = DeviceMediaFetcher.hasMediaPermission(context)
+                val nowHasPerm = DeviceMediaFetcher.hasMediaPermission(context)
+                if (nowHasPerm && !hasPermission) {
+                    LocalGalleryStore.ensureInitialized(context, forceRefresh = true)
+                }
+                hasPermission = nowHasPerm
                 hasInstantDeleteAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
                     MediaStorageHelper.hasSilentManageMediaAccess(context)
             }
@@ -128,9 +141,26 @@ fun PhotosScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
-        hasPermission = DeviceMediaFetcher.hasMediaPermission(context)
-        LocalGalleryStore.ensureInitialized(context, forceRefresh = hasPermission)
-        if (hasPermission &&
+        val elapsed = System.currentTimeMillis() - permissionLaunchTimeMs
+        val granted = DeviceMediaFetcher.hasMediaPermission(context)
+        hasPermission = granted
+        LocalGalleryStore.ensureInitialized(context, forceRefresh = granted)
+
+        if (!granted && manualPermissionClick && elapsed < 650L) {
+            // Android suppressed the runtime dialog ("Don't ask again") -> open App Settings directly
+            manualPermissionClick = false
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            return@rememberLauncherForActivityResult
+        }
+        manualPermissionClick = false
+
+        if (granted &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             !MediaStorageHelper.hasSilentManageMediaAccess(context)
         ) {
@@ -292,46 +322,48 @@ fun PhotosScreen(
                 val dark = isDarkTheme()
                 val accentPurple = Color(0xFF8C5CFF)
                 val accentPink = Color(0xFFFF4D8D)
-                val cardBg = if (dark) Color(0xCC181526) else Color.White.copy(alpha = 0.78f)
-                val titleColor = if (dark) Color.White else Color(0xFF171622)
-                val subColor = if (dark) Color.White.copy(alpha = 0.68f) else Color(0xFF5D5B6B)
+                val cardBg = if (dark) Color(0xCC171425) else Color.White.copy(alpha = 0.72f)
+                val titleColor = if (dark) Color.White else Color(0xFF161520)
+                val subColor = if (dark) Color.White.copy(alpha = 0.70f) else Color(0xFF5A5868)
 
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 80.dp)
+                        .padding(horizontal = 26.dp)
+                        .padding(bottom = 84.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(28.dp),
                         color = cardBg,
                         border = BorderStroke(
-                            width = 1.dp,
+                            width = 1.2.dp,
                             brush = Brush.linearGradient(
                                 colors = listOf(
-                                    accentPurple.copy(alpha = 0.55f),
-                                    accentPink.copy(alpha = 0.45f)
+                                    if (dark) Color.White.copy(alpha = 0.22f) else Color.White,
+                                    accentPurple.copy(alpha = 0.45f),
+                                    accentPink.copy(alpha = 0.40f)
                                 )
                             )
                         ),
-                        shadowElevation = 6.dp,
+                        shadowElevation = 0.dp,
+                        tonalElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp)
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 32.dp)
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(64.dp)
+                                    .size(72.dp)
                                     .clip(CircleShape)
                                     .background(
                                         Brush.linearGradient(
                                             colors = listOf(
-                                                accentPurple.copy(alpha = 0.25f),
-                                                accentPink.copy(alpha = 0.25f)
+                                                accentPurple.copy(alpha = 0.18f),
+                                                accentPink.copy(alpha = 0.22f)
                                             )
                                         )
                                     )
@@ -340,35 +372,37 @@ fun PhotosScreen(
                                     imageVector = Icons.Default.PhotoLibrary,
                                     contentDescription = null,
                                     tint = accentPurple,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(34.dp)
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(18.dp))
 
                             Text(
                                 text = "Permission Required",
-                                fontSize = 20.sp,
+                                fontSize = 21.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = titleColor,
                                 textAlign = TextAlign.Center
                             )
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             Text(
-                                text = "To view and manage your photos and videos, please allow media storage permission.",
+                                text = "Allow storage access to view, organize, and manage your photos & videos.",
                                 fontSize = 14.sp,
                                 lineHeight = 20.sp,
                                 color = subColor,
                                 textAlign = TextAlign.Center
                             )
 
-                            Spacer(modifier = Modifier.height(22.dp))
+                            Spacer(modifier = Modifier.height(26.dp))
 
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
                                     .clip(CircleShape)
                                     .background(
                                         Brush.horizontalGradient(
@@ -376,6 +410,8 @@ fun PhotosScreen(
                                         )
                                     )
                                     .clickable {
+                                        manualPermissionClick = true
+                                        permissionLaunchTimeMs = System.currentTimeMillis()
                                         val permissionsToRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                             arrayOf(
                                                 android.Manifest.permission.READ_MEDIA_IMAGES,
@@ -386,36 +422,14 @@ fun PhotosScreen(
                                         }
                                         permissionLauncher.launch(permissionsToRequest)
                                     }
-                                    .padding(horizontal = 28.dp, vertical = 12.dp)
                             ) {
                                 Text(
                                     text = "Allow Permission",
-                                    fontSize = 14.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White
                                 )
                             }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            Text(
-                                text = "Open App Settings",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = accentPurple,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        val intent = Intent(
-                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                            Uri.parse("package:${context.packageName}")
-                                        ).apply {
-                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        }
-                                        context.startActivity(intent)
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
                         }
                     }
                 }
@@ -527,6 +541,17 @@ fun PhotosScreen(
                 }
             }
 
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = {
+                    coroutineScope.launch {
+                        isRefreshing = true
+                        LocalGalleryStore.refreshMedia(context)
+                        isRefreshing = false
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
             if (filteredMedia.isEmpty()) {
                 PicnexaEmptyState(
                     title = "No Photos Found",
@@ -597,6 +622,7 @@ fun PhotosScreen(
                         }
                     }
                 }
+            }
             }
             }
         }
