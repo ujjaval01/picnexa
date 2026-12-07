@@ -285,6 +285,58 @@ fun PhotosScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                     }
+                } else if (isSelectionMode) {
+                    // Selection Mode Header Bar: Calendar, Sort, and More 3-dots are INVISIBLE!
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                isSelectionMode = false
+                                selectedMediaIds.clear()
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Cancel Selection",
+                                    tint = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "${selectedMediaIds.size} Selected",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = brandGold()
+                            )
+                        }
+
+                        // Select All / Deselect All Toggle Button
+                        val isAllSelected = selectedMediaIds.size >= filteredMedia.size && filteredMedia.isNotEmpty()
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                if (isAllSelected) {
+                                    selectedMediaIds.clear()
+                                } else {
+                                    selectedMediaIds.clear()
+                                    selectedMediaIds.addAll(filteredMedia.map { it.id })
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = if (isAllSelected) "Deselect All" else "Select All",
+                                fontWeight = FontWeight.Bold,
+                                color = brandGold(),
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
                 } else {
                     Column(
                         modifier = Modifier

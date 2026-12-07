@@ -30,17 +30,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -67,7 +65,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -177,8 +174,8 @@ fun TrashScreen(
     }
 
     val bgColor = if (dark) Color(0xFF0A0910) else Color(0xFFF7F5FB)
-    val cardBg = if (dark) Color(0xFF171622).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.68f)
-    val cardBorder = if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.90f)
+    val cardBg = if (dark) Color(0xFF171622).copy(alpha = 0.85f) else Color.White
+    val cardBorder = if (dark) Color.White.copy(alpha = 0.12f) else Color(0xFFE8E5F0)
     val textPrimary = if (dark) Color.White else Color(0xFF171622)
     val textSecondary = if (dark) Color.White.copy(alpha = 0.65f) else Color(0xFF5D5B6B)
 
@@ -187,18 +184,18 @@ fun TrashScreen(
             .fillMaxSize()
             .background(bgColor)
     ) {
-        // Subtle ambient purple glow at top
+        // Subtle ambient purple background glow
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        TrashPurpleDeep.copy(alpha = if (dark) 0.20f else 0.08f),
+                        TrashPurpleDeep.copy(alpha = if (dark) 0.18f else 0.06f),
                         Color.Transparent
                     ),
-                    center = Offset(size.width * 0.5f, size.height * 0.16f),
+                    center = Offset(size.width * 0.5f, size.height * 0.12f),
                     radius = size.width * 0.75f
                 ),
-                center = Offset(size.width * 0.5f, size.height * 0.16f),
+                center = Offset(size.width * 0.5f, size.height * 0.12f),
                 radius = size.width * 0.75f
             )
         }
@@ -209,220 +206,157 @@ fun TrashScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Top Bar: Back arrow & 3-dots menu
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = textPrimary
-                    )
-                }
-
-                Box {
-                    IconButton(onClick = { showMoreMenu = true }) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More Options",
-                            tint = textPrimary
+            // Requirement 1: Redesigned Top Bar (Back Arrow + Title "Trash" & Subtitle + 3-dots Menu)
+            if (isSelectionMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            isSelectionMode = false
+                            selectedIds.clear()
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Cancel Selection",
+                                tint = TrashPurple
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "${selectedIds.size} Selected",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = TrashPurple
                         )
                     }
-                    DropdownMenu(
-                        expanded = showMoreMenu,
-                        onDismissRequest = { showMoreMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Restore All") },
-                            onClick = {
-                                showMoreMenu = false
-                                performRealRestore(trashItems.map { it.id }.toSet())
-                            },
-                            enabled = trashItems.isNotEmpty()
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Empty Trash", color = TrashCoralEnd) },
-                            onClick = {
-                                showMoreMenu = false
+
+                    val isAllSelected = selectedIds.size >= trashItems.size && trashItems.isNotEmpty()
+                    TextButton(
+                        onClick = {
+                            if (isAllSelected) {
                                 selectedIds.clear()
-                                showEmptyConfirmDialog = true
-                            },
-                            enabled = trashItems.isNotEmpty()
+                                isSelectionMode = false
+                            } else {
+                                selectedIds.clear()
+                                selectedIds.addAll(trashItems.map { it.id })
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = if (isAllSelected) "Deselect All" else "Select All",
+                            fontWeight = FontWeight.Bold,
+                            color = TrashPurple,
+                            fontSize = 15.sp
                         )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        IconButton(onClick = onBackClick) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = textPrimary
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Column {
+                            Text(
+                                text = "Trash",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary
+                            )
+                            Text(
+                                text = "Recently delete items",
+                                fontSize = 12.sp,
+                                color = textSecondary
+                            )
+                        }
+                    }
+
+                    Box {
+                        IconButton(onClick = { showMoreMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More Options",
+                                tint = textPrimary
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Restore All") },
+                                onClick = {
+                                    showMoreMenu = false
+                                    performRealRestore(trashItems.map { it.id }.toSet())
+                                },
+                                enabled = trashItems.isNotEmpty()
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Empty Trash", color = TrashCoralEnd) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    selectedIds.clear()
+                                    showEmptyConfirmDialog = true
+                                },
+                                enabled = trashItems.isNotEmpty()
+                            )
+                        }
                     }
                 }
             }
 
-            // Title Row with Glowing Trash Icon
-            Row(
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Requirement 2: Compact "Deleted items are..." Banner Card (No icons inside, compact size)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, cardBorder),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(TrashPurple.copy(alpha = 0.14f))
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = null,
-                        tint = TrashPurple,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(14.dp))
-
-                Column {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
-                        text = "Trash",
-                        fontSize = 24.sp,
+                        text = "Deleted items are kept for 30 days",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = textPrimary
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Recently deleted items",
-                        fontSize = 13.sp,
+                        text = "Items can be restored anytime within 30 days or permanently deleted to free up device space.",
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
                         color = textSecondary
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // 30-Day Retention Info Card
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = cardBg,
-                border = BorderStroke(1.dp, cardBorder),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Deleted Items Are\nKept for 30 Days",
-                                fontSize = 16.sp,
-                                lineHeight = 21.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "You can restore items anytime within 30 days or permanently delete them to free up space.",
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = textSecondary
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        // Stylized 3D-like Purple Trash & Photo Illustration
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(80.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.radialGradient(
-                                            colors = listOf(
-                                                TrashPurple.copy(alpha = 0.28f),
-                                                Color.Transparent
-                                            )
-                                        )
-                                    )
-                            )
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = null,
-                                tint = TrashPurpleDeep.copy(alpha = 0.9f),
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .padding(top = 12.dp)
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = TrashPurple,
-                                shadowElevation = 4.dp,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 6.dp)
-                                    .size(30.dp)
-                                    .graphicsLayer { rotationZ = 10f }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Photo,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Auto-delete pill inside card
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (dark) Color(0xFF212030) else Color(0xFFF0EEF8),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.CalendarToday,
-                                    contentDescription = null,
-                                    tint = TrashPurple,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Auto delete after 30 days",
-                                    fontSize = 13.sp,
-                                    color = textPrimary,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Section Header: Recent Items (N) + Select button
+            // Section Header: Items Count & Select Toggle
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -431,15 +365,15 @@ fun TrashScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Recent Items (${trashItems.size})",
-                    fontSize = 16.sp,
+                    text = "Trash Items (${trashItems.size})",
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = textPrimary
                 )
                 if (trashItems.isNotEmpty()) {
                     Text(
                         text = if (isSelectionMode) "Cancel" else "Select",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TrashPurple,
                         modifier = Modifier
@@ -453,7 +387,7 @@ fun TrashScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             if (trashItems.isEmpty()) {
                 PicnexaEmptyState(
@@ -465,7 +399,7 @@ fun TrashScreen(
                         .fillMaxWidth()
                 )
             } else {
-                // 4-Column Grid matching reference with Pull-to-Refresh
+                // 4-Column Grid with Pull-to-Refresh
                 PullToRefreshBox(
                     isRefreshing = isRefreshing,
                     onRefresh = {
@@ -477,37 +411,38 @@ fun TrashScreen(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(trashItems, key = { it.id }) { media ->
-                        val isSelected = media.id in selectedIds
-                        TrashGridThumbnail(
-                            media = media,
-                            isSelectionMode = isSelectionMode,
-                            isSelected = isSelected,
-                            onClick = {
-                                if (isSelectionMode) {
-                                    if (isSelected) selectedIds.remove(media.id) else selectedIds.add(media.id)
-                                } else {
-                                    val idx = trashItems.indexOf(media)
-                                    onPhotoClick(media.id, trashItems.map { it.id }, idx)
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(trashItems, key = { it.id }) { media ->
+                            val isSelected = media.id in selectedIds
+                            TrashGridThumbnail(
+                                media = media,
+                                isSelectionMode = isSelectionMode,
+                                isSelected = isSelected,
+                                onClick = {
+                                    if (isSelectionMode) {
+                                        if (isSelected) selectedIds.remove(media.id) else selectedIds.add(media.id)
+                                    } else {
+                                        // Requirement 3: Click image to open in PhotoViewer with swipe support
+                                        val idx = trashItems.indexOf(media)
+                                        onPhotoClick(media.id, trashItems.map { it.id }, idx)
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
-                }
                 }
 
                 // Bottom Action Buttons: Restore | Delete Permanently
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
@@ -524,7 +459,7 @@ fun TrashScreen(
                         border = BorderStroke(1.dp, cardBorder),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(46.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -539,9 +474,9 @@ fun TrashScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (selectedIds.isNotEmpty()) "Restore (${selectedIds.size})" else "Restore",
+                                text = if (selectedIds.isNotEmpty()) "Restore (${selectedIds.size})" else "Restore All",
                                 color = textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -551,7 +486,7 @@ fun TrashScreen(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1.2f)
-                            .height(48.dp)
+                            .height(46.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 Brush.horizontalGradient(
@@ -572,7 +507,7 @@ fun TrashScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Delete Permanently",
+                                text = if (selectedIds.isNotEmpty()) "Delete (${selectedIds.size})" else "Empty Trash",
                                 color = Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -584,49 +519,35 @@ fun TrashScreen(
                 }
             }
 
-            // Bottom Privacy Banner Card
+            // Requirement 4: Privacy Banner Card (Strictly 1 line only with small icon)
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = cardBg,
                 border = BorderStroke(1.dp, cardBorder),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 14.dp)
+                    .padding(bottom = 12.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(TrashPurple.copy(alpha = 0.16f))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Shield,
-                            contentDescription = null,
-                            tint = TrashPurple,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "Your privacy matters",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textPrimary
-                        )
-                        Text(
-                            text = "Restored items will move back to your gallery. Permanently deleted items cannot be recovered.",
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
-                            color = textSecondary
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Shield,
+                        contentDescription = null,
+                        tint = TrashPurple,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Trash items are stored 100% offline on your device.",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -699,11 +620,11 @@ private fun TrashGridThumbnail(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Bottom dark gradient scrim for readability
+        // Bottom dark gradient scrim
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(32.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
@@ -736,7 +657,7 @@ private fun TrashGridThumbnail(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 5.dp, bottom = 18.dp)
+                        .padding(end = 5.dp, bottom = 16.dp)
                 )
             }
         }
@@ -745,17 +666,17 @@ private fun TrashGridThumbnail(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(horizontal = 5.dp, vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 3.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Schedule,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.size(11.dp)
+                modifier = Modifier.size(10.dp)
             )
             Spacer(modifier = Modifier.width(3.dp))
             Text(
-                text = "${media.retentionDaysLeft} days",
+                text = "${media.retentionDaysLeft}d",
                 color = Color.White,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium

@@ -48,6 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
@@ -158,17 +159,33 @@ fun PhotoViewerScreen(
     }
 
     val allActiveMedia by LocalGalleryStore.activeMedia.collectAsState()
+    val allTrashMedia by LocalGalleryStore.trashMedia.collectAsState()
 
     val decodedFilterIds = remember(mediaList) {
         mediaList.map { Uri.decode(it) }.toSet()
     }
 
-    val itemsList = remember(allActiveMedia, decodedFilterIds) {
+    // Lock isTrashViewer ONCE on screen creation based on decodedMediaId
+    val isTrashViewer = remember(decodedMediaId) {
+        val inTrash = LocalGalleryStore.trashMedia.value.any { it.id == decodedMediaId }
+        val inActive = LocalGalleryStore.activeMedia.value.any { it.id == decodedMediaId }
+        inTrash || (!inActive && LocalGalleryStore.trashMedia.value.isNotEmpty())
+    }
+
+    val sourceMedia = if (isTrashViewer) allTrashMedia else allActiveMedia
+
+    val itemsList = remember(sourceMedia, decodedFilterIds) {
         if (decodedFilterIds.isNotEmpty()) {
-            val filtered = allActiveMedia.filter { it.id in decodedFilterIds }
-            filtered.ifEmpty { allActiveMedia }
+            val filtered = sourceMedia.filter { it.id in decodedFilterIds }
+            filtered.ifEmpty { sourceMedia }
         } else {
-            allActiveMedia
+            sourceMedia
+        }
+    }
+
+    LaunchedEffect(itemsList.isEmpty(), isTrashViewer) {
+        if (isTrashViewer && itemsList.isEmpty()) {
+            onClose()
         }
     }
 
@@ -481,6 +498,7 @@ fun PhotoViewerScreen(
                         val pageItem = itemsList.getOrNull(pageIdx) ?: return@HorizontalPager
                         ZoomableSwipeToTrashPhoto(
                             media = pageItem,
+                            enableSwipeToTrash = !isTrashViewer,
                             isCurrentPage = pageIdx == pagerState.currentPage,
                             deleteTriggerNonce = deleteTriggerNonce,
                             photoCenterInRoot = photoContainerCenterInRoot,
@@ -509,8 +527,97 @@ fun PhotoViewerScreen(
                 }
             }
 
-            // 3. MIDDLE ACTION BAR: Heart | Prominent Pink Trash | Undo, cradled by curved glowing purple arc
+            // 3. MIDDLE ACTION BAR: Heart | Prominent Pink Trash | Undo OR Trash Restore / Delete Permanently
             if (currentMedia != null) {
+                if (isTrashViewer) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = {
+                                val itemToRestore = currentMedia
+                                coroutineScope.launch {
+                                    MediaStorageHelper.trashOrRestoreMedia(
+                                        context = context,
+                                        uris = listOf(Uri.parse(itemToRestore.url)),
+                                        moveToTrash = false,
+                                        intentSenderLauncher = undoIntentLauncher
+                                    )
+                                    LocalGalleryStore.restoreItemsFromTrash(setOf(itemToRestore.id))
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF1F1E2C),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Restore,
+                                    contentDescription = "Restore",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Restore",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                val itemToDelete = currentMedia
+                                coroutineScope.launch {
+                                    MediaStorageHelper.permanentlyDeleteMedia(
+                                        context = context,
+                                        uris = listOf(Uri.parse(itemToDelete.url)),
+                                        intentSenderLauncher = trashIntentLauncher
+                                    )
+                                    LocalGalleryStore.deletePermanently(setOf(itemToDelete.id))
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFFD6385B),
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .height(48.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = "Delete Permanently",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Delete Permanently",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                } else {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -842,6 +949,7 @@ fun PhotoViewerScreen(
                     }
                 }
             }
+            }
 
             // 4. BOTTOM FILMSTRIP: Scrollable horizontal thumbnail strip synced with main photo
             if (itemsList.isNotEmpty()) {
@@ -1056,6 +1164,7 @@ private fun GlassCircleActionButton(
 @Composable
 private fun ZoomableSwipeToTrashPhoto(
     media: MediaItem,
+    enableSwipeToTrash: Boolean = true,
     isCurrentPage: Boolean,
     deleteTriggerNonce: Int,
     photoCenterInRoot: Offset,
@@ -1232,7 +1341,7 @@ private fun ZoomableSwipeToTrashPhoto(
                             totalDx += dx
                             totalDy += dy
 
-                            if (!verticalDragLocked) {
+                            if (enableSwipeToTrash && !verticalDragLocked) {
                                 if (totalDy > touchSlop && abs(totalDy) > abs(totalDx) * 1.15f) {
                                     verticalDragLocked = true
                                     onDragStateChanged(true)
