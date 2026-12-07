@@ -4,10 +4,12 @@ import android.app.Activity
 import android.app.RecoverableSecurityException
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +33,32 @@ object MediaStorageHelper {
             false
         }
         return manageMedia || manageAllFiles
+    }
+
+    fun openInstantDeletePermissionSettings(context: Context) {
+        val packageUri = Uri.parse("package:${context.packageName}")
+        val intent = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, packageUri)
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, packageUri)
+            }
+            else -> {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+            }
+        }.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+        }
     }
 
     /**

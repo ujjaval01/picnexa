@@ -37,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,9 +50,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.uv.picnexa.core.design.PicnexaActionButton
 import com.uv.picnexa.core.design.PicnexaBrandLogo
 import com.uv.picnexa.core.design.PicnexaEmptyState
@@ -62,6 +66,7 @@ import com.uv.picnexa.core.design.PicnexaSelectionActionBar
 import com.uv.picnexa.core.theme.brandGold
 import com.uv.picnexa.data.media.DeviceMediaFetcher
 import com.uv.picnexa.data.media.LocalGalleryStore
+import com.uv.picnexa.data.media.MediaStorageHelper
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -81,7 +86,26 @@ fun PhotosScreen(
     val selectedMediaIds = remember { mutableStateListOf<String>() }
 
     var hasPermission by remember { mutableStateOf(DeviceMediaFetcher.hasMediaPermission(context)) }
+    var hasInstantDeleteAccess by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R || MediaStorageHelper.hasSilentManageMediaAccess(context)
+        )
+    }
+    var dismissInstantDeleteBanner by remember { mutableStateOf(false) }
     val allMedia by LocalGalleryStore.activeMedia.collectAsState()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasPermission = DeviceMediaFetcher.hasMediaPermission(context)
+                hasInstantDeleteAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+                    MediaStorageHelper.hasSilentManageMediaAccess(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Permission Launcher
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -267,6 +291,37 @@ fun PhotosScreen(
                                 }
                                 permissionLauncher.launch(permissionsToRequest)
                             },
+                            isPrimary = true
+                        )
+                    }
+                }
+            } else if (!hasInstantDeleteAccess && !dismissInstantDeleteBanner && onBackClick == null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Direct Delete (No Popup)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Allow Media Management once to delete photos directly.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.padding(4.dp))
+                        PicnexaActionButton(
+                            text = "Allow",
+                            onClick = { MediaStorageHelper.openInstantDeletePermissionSettings(context) },
                             isPrimary = true
                         )
                     }

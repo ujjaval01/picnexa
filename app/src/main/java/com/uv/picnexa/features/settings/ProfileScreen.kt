@@ -2,6 +2,7 @@ package com.uv.picnexa.features.settings
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -51,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,13 +69,17 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
 import com.uv.picnexa.core.theme.AppThemeController
 import com.uv.picnexa.core.theme.isDarkTheme
 import com.uv.picnexa.data.media.LocalGalleryStore
+import com.uv.picnexa.data.media.MediaStorageHelper
 import java.io.File
 import java.io.FileOutputStream
 
@@ -530,6 +536,35 @@ fun ProfileScreen(
                 textSecondary = textSecondary,
                 onClick = onVaultClick
             )
+
+            // Direct Delete (No Popup) Permission Card on Android 11+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                var instantDeleteEnabled by remember {
+                    mutableStateOf(MediaStorageHelper.hasSilentManageMediaAccess(context))
+                }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            instantDeleteEnabled = MediaStorageHelper.hasSilentManageMediaAccess(context)
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+
+                SettingsActionCard(
+                    icon = Icons.Default.Delete,
+                    iconTint = SettingsRed,
+                    title = "Direct Delete (No Popup)",
+                    subtitle = if (instantDeleteEnabled) "Enabled • Photos trash without system dialog" else "Tap to allow Media Management access",
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    textPrimary = textPrimary,
+                    textSecondary = textSecondary,
+                    onClick = { MediaStorageHelper.openInstantDeletePermissionSettings(context) }
+                )
+            }
 
             Spacer(modifier = Modifier.height(18.dp))
 
