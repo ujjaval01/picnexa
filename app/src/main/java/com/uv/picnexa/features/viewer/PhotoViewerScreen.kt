@@ -578,7 +578,12 @@ fun PhotoViewerScreen(
                     }
 
                     val heartComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.heart_burst))
+                    val deleteComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.delete))
+                    val undoComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.undo))
+
                     val heartAnimatable = rememberLottieAnimatable()
+                    val deleteAnimatable = rememberLottieAnimatable()
+                    val undoAnimatable = rememberLottieAnimatable()
 
                     LaunchedEffect(currentMedia.id) {
                         if (currentMedia.isFavorite) {
@@ -726,21 +731,44 @@ fun PhotoViewerScreen(
                                         )
                                     )
                                     .clickable {
+                                        coroutineScope.launch {
+                                            if (deleteComposition != null) {
+                                                deleteAnimatable.animate(
+                                                    composition = deleteComposition,
+                                                    iterations = 1,
+                                                    speed = 1.8f
+                                                )
+                                            }
+                                        }
                                         deleteTriggerNonce++
                                     }
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = "Move to Trash",
-                                    tint = Color.White,
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .graphicsLayer {
-                                            scaleX = deleteIconBounce.value
-                                            scaleY = deleteIconBounce.value
-                                            rotationZ = deleteIconShake.value
-                                        }
-                                )
+                                if (deleteComposition != null) {
+                                    LottieAnimation(
+                                        composition = deleteComposition,
+                                        progress = { if (deleteAnimatable.isPlaying) deleteAnimatable.progress else 1f },
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .graphicsLayer {
+                                                scaleX = deleteIconBounce.value
+                                                scaleY = deleteIconBounce.value
+                                                rotationZ = deleteIconShake.value
+                                            }
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = "Move to Trash",
+                                        tint = Color.White,
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .graphicsLayer {
+                                                scaleX = deleteIconBounce.value
+                                                scaleY = deleteIconBounce.value
+                                                rotationZ = deleteIconShake.value
+                                            }
+                                    )
+                                }
                             }
                         }
 
@@ -748,7 +776,18 @@ fun PhotoViewerScreen(
                         val hasUndo = undoStack.isNotEmpty()
                         Box(contentAlignment = Alignment.TopEnd) {
                             Surface(
-                                onClick = { triggerUndo() },
+                                onClick = {
+                                    coroutineScope.launch {
+                                        if (undoComposition != null) {
+                                            undoAnimatable.animate(
+                                                composition = undoComposition,
+                                                iterations = 1,
+                                                speed = 2.0f
+                                            )
+                                        }
+                                    }
+                                    triggerUndo()
+                                },
                                 shape = CircleShape,
                                 color = Color(0xFF1F1A29).copy(alpha = 0.92f),
                                 border = BorderStroke(
@@ -761,16 +800,24 @@ fun PhotoViewerScreen(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier.fillMaxSize()
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Undo,
-                                        contentDescription = "Undo",
-                                        tint = if (hasUndo) Color.White else Color.White.copy(alpha = 0.78f),
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .graphicsLayer {
-                                                rotationZ = undoIconSpin.value
-                                            }
-                                    )
+                                    if (undoComposition != null && (hasUndo || undoAnimatable.isPlaying)) {
+                                        LottieAnimation(
+                                            composition = undoComposition,
+                                            progress = { undoAnimatable.progress },
+                                            modifier = Modifier.size(40.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Undo,
+                                            contentDescription = "Undo",
+                                            tint = if (hasUndo) Color.White else Color.White.copy(alpha = 0.78f),
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .graphicsLayer {
+                                                    rotationZ = undoIconSpin.value
+                                                }
+                                        )
+                                    }
                                 }
                             }
 

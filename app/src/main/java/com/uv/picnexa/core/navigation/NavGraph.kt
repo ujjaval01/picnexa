@@ -33,6 +33,7 @@ object NavRoutes {
     // Albums feature
     const val ALBUMS_LIST = "albums_list"
     const val ALBUM_DETAIL = "album_detail"
+    const val MORE_ALBUMS = "more_albums"
     const val CREATE_ALBUM = "create_album"
     const val ALBUM_SETTINGS = "album_settings"
 

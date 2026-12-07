@@ -58,6 +58,7 @@ import com.uv.picnexa.R
 import com.uv.picnexa.core.theme.isDarkTheme
 import com.uv.picnexa.features.albums.AlbumDetailScreen
 import com.uv.picnexa.features.albums.AlbumsScreen
+import com.uv.picnexa.features.albums.AllMoreAlbumsScreen
 import com.uv.picnexa.features.calendar.CalendarScreen
 import com.uv.picnexa.features.editor.PhotoEditorScreen
 import com.uv.picnexa.features.favorites.FavoritesScreen
@@ -163,7 +164,20 @@ fun PicnexaNavHost(
                             val encodedAlbumId = Uri.encode(albumId)
                             navController.navigate("${NavRoutes.ALBUM_DETAIL}/$encodedAlbumId")
                         },
+                        onMoreAlbumsClick = {
+                            navController.navigate(NavRoutes.MORE_ALBUMS)
+                        },
                         onCreateAlbum = { /* handled internally */ }
+                    )
+                }
+
+                composable(NavRoutes.MORE_ALBUMS) {
+                    AllMoreAlbumsScreen(
+                        onBackClick = { navController.popBackStack() },
+                        onAlbumClick = { albumId ->
+                            val encodedAlbumId = Uri.encode(albumId)
+                            navController.navigate("${NavRoutes.ALBUM_DETAIL}/$encodedAlbumId")
+                        }
                     )
                 }
 
