@@ -50,9 +50,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -412,7 +416,7 @@ fun CalendarScreen(
                                             },
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .aspectRatio(0.72f)
+                                                .aspectRatio(1f)
                                         )
                                     }
                                 }
@@ -590,80 +594,88 @@ private fun CalendarDayCell(
 ) {
     val context = LocalContext.current
     val firstItem = dayItems.firstOrNull()
-    val hasPhotos = dayItems.any { !it.isVideo }
-    val hasVideos = dayItems.any { it.isVideo }
-
-    val cellBg = when {
-        isSelected -> CalPurple
-        !isCurrentMonth -> Color.Transparent
-        dayItems.isNotEmpty() -> if (dark) Color(0xFF221E36) else Color(0xFFF3F2F8)
-        else -> if (dark) Color.White.copy(alpha = 0.04f) else Color(0xFFF8F7FC)
-    }
-
-    val cellBorder = when {
-        isSelected -> Color(0xFFB388FF)
-        !isCurrentMonth -> Color.Transparent
-        dayItems.isNotEmpty() -> if (dark) Color.White.copy(alpha = 0.14f) else Color(0xFFE0DEEC)
-        else -> if (dark) Color.White.copy(alpha = 0.06f) else Color(0xFFECEAF5)
-    }
 
     Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(cellBg)
-            .border(width = if (isSelected) 1.5.dp else 0.8.dp, color = cellBorder, shape = RoundedCornerShape(12.dp))
+            .padding(2.dp)
+            .clip(CircleShape)
+            .then(
+                when {
+                    isSelected && firstItem == null -> Modifier.background(
+                        Brush.linearGradient(
+                            colors = listOf(Color(0xFF4F8CFF), CalPurple)
+                        )
+                    )
+                    !isCurrentMonth -> Modifier
+                    else -> Modifier
+                }
+            )
+            .then(
+                if (isSelected) {
+                    Modifier.border(
+                        width = 2.5.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color(0xFF3D7BFF), CalPurple)
+                        ),
+                        shape = CircleShape
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clickable(enabled = isCurrentMonth, onClick = onClick)
-            .padding(3.dp)
     ) {
         if (firstItem != null) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                val thumbReq = remember(firstItem.id, firstItem.url) {
-                    ImageRequest.Builder(context)
-                        .data(firstItem.url)
-                        .size(128, 128)
-                        .memoryCacheKey("cal_${firstItem.id}")
-                        .allowHardware(true)
-                        .crossfade(false)
-                        .build()
-                }
-                AsyncImage(
-                    model = thumbReq,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(RoundedCornerShape(9.dp))
-                )
+            val thumbReq = remember(firstItem.id, firstItem.url) {
+                ImageRequest.Builder(context)
+                    .data(firstItem.url)
+                    .size(128, 128)
+                    .memoryCacheKey("cal_${firstItem.id}")
+                    .allowHardware(true)
+                    .crossfade(false)
+                    .build()
+            }
+            AsyncImage(
+                model = thumbReq,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+            )
 
-                Text(
-                    text = day.toString(),
-                    fontSize = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (isSelected) Color.White else textPrimary,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 1.dp)
-                )
-            }
-        } else {
+            // Subtle dark scrim so the centered day number is always crisp over bright/dark photos
             Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Text(
-                    text = day.toString(),
-                    fontSize = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = when {
-                        isSelected -> Color.White
-                        !isCurrentMonth -> textSecondary.copy(alpha = 0.4f)
-                        else -> textPrimary
-                    }
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.24f), CircleShape)
+            )
+
+            Text(
+                text = day.toString(),
+                style = TextStyle(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    shadow = Shadow(
+                        color = Color.Black.copy(alpha = 0.85f),
+                        offset = Offset(0f, 1f),
+                        blurRadius = 4f
+                    )
                 )
-            }
+            )
+        } else {
+            Text(
+                text = day.toString(),
+                fontSize = 14.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                color = when {
+                    isSelected -> Color.White
+                    !isCurrentMonth -> textSecondary.copy(alpha = 0.35f)
+                    else -> textPrimary
+                }
+            )
         }
     }
 }
