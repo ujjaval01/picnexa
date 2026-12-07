@@ -3,6 +3,7 @@ package com.uv.picnexa.features.viewer
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -87,16 +89,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.airbnb.lottie.compose.LottieAnimation
@@ -107,14 +115,26 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.uv.picnexa.R
 import com.uv.picnexa.data.media.LocalGalleryStore
 import com.uv.picnexa.data.media.MediaItem
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val ViewerBgDark = Color(0xFF07050A)
 private val AccentPink = Color(0xFFFF4D8D)
 private val AccentMagenta = Color(0xFFC2388C)
 private val AccentViolet = Color(0xFF8C3BFF)
+
+private data class ActiveTrashFlightState(
+    val media: MediaItem,
+    val translationX: Float,
+    val translationY: Float,
+    val scale: Float,
+    val alpha: Float,
+    val rotationZ: Float,
+    val rotationX: Float
+)
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -171,13 +191,21 @@ fun PhotoViewerScreen(
     val deleteIconShake = remember { Animatable(0f) }
     val undoIconSpin = remember { Animatable(0f) }
     var deleteTriggerNonce by remember { mutableIntStateOf(0) }
-    var deleteBurstTrigger by remember { mutableIntStateOf(0) }
-    val burstProgress = remember { Animatable(0f) }
+    var deletePulseTrigger by remember { mutableIntStateOf(0) }
+    val pulseProgress = remember { Animatable(0f) }
 
-    LaunchedEffect(deleteBurstTrigger) {
-        if (deleteBurstTrigger > 0) {
-            burstProgress.snapTo(0f)
-            burstProgress.animateTo(1f, tween(durationMillis = 520))
+    // Actual layout coordinates (in root space) for magnetic curved drop into the pink Delete button
+    var rootTopLeftInRoot by remember { mutableStateOf(Offset.Zero) }
+    var photoContainerCenterInRoot by remember { mutableStateOf(Offset.Zero) }
+    var photoContainerSize by remember { mutableStateOf(IntSize.Zero) }
+    var deleteButtonCenterInRoot by remember { mutableStateOf(Offset.Zero) }
+    var isMagneticThresholdReached by remember { mutableStateOf(false) }
+    var activeFlight by remember { mutableStateOf<ActiveTrashFlightState?>(null) }
+
+    LaunchedEffect(deletePulseTrigger) {
+        if (deletePulseTrigger > 0) {
+            pulseProgress.snapTo(0f)
+            pulseProgress.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
         }
     }
 
@@ -193,18 +221,25 @@ fun PhotoViewerScreen(
     val currentIndex = pagerState.currentPage.coerceIn(0, (itemsList.size - 1).coerceAtLeast(0))
     val currentMedia = itemsList.getOrNull(currentIndex)
 
-    fun playTrashBounce() {
+    fun playTrashAbsorb() {
         coroutineScope.launch {
             deleteIconBounce.snapTo(1f)
-            deleteIconBounce.animateTo(1.32f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
-            deleteIconBounce.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+            // Brief inward dip as the photo is absorbed, then gentle spring rebound
+            deleteIconBounce.animateTo(0.84f, tween(75))
+            deleteIconBounce.animateTo(
+                1.18f,
+                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            )
+            deleteIconBounce.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+            )
         }
         coroutineScope.launch {
             deleteIconShake.snapTo(0f)
-            deleteIconShake.animateTo(-14f, tween(55))
-            deleteIconShake.animateTo(14f, tween(65))
-            deleteIconShake.animateTo(-8f, tween(55))
-            deleteIconShake.animateTo(0f, tween(55))
+            deleteIconShake.animateTo(-7f, tween(60))
+            deleteIconShake.animateTo(5f, tween(70))
+            deleteIconShake.animateTo(0f, tween(70))
         }
     }
 
@@ -215,8 +250,9 @@ fun PhotoViewerScreen(
             undoStack.removeAt(0)
         }
         undoStack.add(record)
-        playTrashBounce()
-        deleteBurstTrigger++
+        isMagneticThresholdReached = false
+        playTrashAbsorb()
+        deletePulseTrigger++
 
         val remainingCount = (itemsList.size - 1).coerceAtLeast(0)
         if (remainingCount > 0) {
@@ -249,6 +285,9 @@ fun PhotoViewerScreen(
         modifier = modifier
             .fillMaxSize()
             .background(ViewerBgDark)
+            .onGloballyPositioned { coords ->
+                rootTopLeftInRoot = coords.boundsInRoot().topLeft
+            }
     ) {
         // Ambient Purple / Magenta Glow Background
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -343,7 +382,12 @@ fun PhotoViewerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .onGloballyPositioned { coords ->
+                        val bounds = coords.boundsInRoot()
+                        photoContainerCenterInRoot = bounds.center
+                        photoContainerSize = coords.size
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 if (itemsList.isEmpty()) {
@@ -378,6 +422,9 @@ fun PhotoViewerScreen(
                             media = pageItem,
                             isCurrentPage = pageIdx == pagerState.currentPage,
                             deleteTriggerNonce = deleteTriggerNonce,
+                            photoCenterInRoot = photoContainerCenterInRoot,
+                            deleteButtonCenterInRoot = deleteButtonCenterInRoot,
+                            isHiddenForFlight = activeFlight?.media?.id == pageItem.id,
                             onZoomChanged = { zoomed ->
                                 if (pageIdx == pagerState.currentPage) {
                                     isCurrentPageZoomed = zoomed
@@ -385,6 +432,12 @@ fun PhotoViewerScreen(
                             },
                             onDragStateChanged = { dragging ->
                                 isDraggingDown = dragging
+                            },
+                            onMagneticThresholdChanged = { reached ->
+                                isMagneticThresholdReached = reached
+                            },
+                            onFlightStateChanged = { flight ->
+                                activeFlight = flight
                             },
                             onSwipeDownTrash = {
                                 triggerTrash(pageItem)
@@ -525,68 +578,55 @@ fun PhotoViewerScreen(
                             }
                         }
 
-                        // Center: Prominent Glowing Pink Trash Button with Burst Rays & Success Checkmark
+                        // Center: Prominent Glowing Pink Trash Button with Magnetic Glow & Subtle Radial Pulse
+                        val magneticScale by animateFloatAsState(
+                            targetValue = if (isMagneticThresholdReached) 1.14f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            label = "magneticScale"
+                        )
+                        val magneticHaloAlpha by animateFloatAsState(
+                            targetValue = if (isMagneticThresholdReached) 0.58f else 0.32f,
+                            animationSpec = tween(durationMillis = 160),
+                            label = "magneticHaloAlpha"
+                        )
+
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(94.dp)
-                        ) {
-                            // Step 4: Radial Pink Burst Rays on Deletion Complete
-                            val bp = burstProgress.value
-                            if (deleteBurstTrigger > 0 && bp in 0.01f..0.99f) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val cx = size.width / 2f
-                                    val cy = size.height / 2f
-                                    val rayAlpha = (1f - bp).coerceIn(0f, 1f)
-                                    val innerR = 34.dp.toPx() + (bp * 8.dp.toPx())
-                                    val outerR = 44.dp.toPx() + (bp * 16.dp.toPx())
-                                    val anglesDeg = listOf(-145f, -118f, -90f, -62f, -35f, 35f, 145f)
-                                    anglesDeg.forEach { deg ->
-                                        val rad = Math.toRadians(deg.toDouble())
-                                        val start = Offset(
-                                            cx + (kotlin.math.cos(rad) * innerR).toFloat(),
-                                            cy + (kotlin.math.sin(rad) * innerR).toFloat()
-                                        )
-                                        val end = Offset(
-                                            cx + (kotlin.math.cos(rad) * outerR).toFloat(),
-                                            cy + (kotlin.math.sin(rad) * outerR).toFloat()
-                                        )
-                                        drawLine(
-                                            color = AccentPink.copy(alpha = rayAlpha),
-                                            start = start,
-                                            end = end,
-                                            strokeWidth = 2.5.dp.toPx(),
-                                            cap = StrokeCap.Round
-                                        )
-                                    }
+                            modifier = Modifier
+                                .size(94.dp)
+                                .graphicsLayer {
+                                    scaleX = magneticScale
+                                    scaleY = magneticScale
                                 }
-
-                                // Success Checkmark Circle above Pink Trash Button
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .graphicsLayer {
-                                            val s = if (bp < 0.3f) (bp / 0.3f) else 1f
-                                            scaleX = s
-                                            scaleY = s
-                                            alpha = (1f - ((bp - 0.55f).coerceAtLeast(0f) / 0.45f)).coerceIn(0f, 1f)
-                                            translationY = -12.dp.toPx() - (bp * 8.dp.toPx())
-                                        }
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(AccentPink)
-                                        .border(1.dp, Color.White.copy(alpha = 0.85f), CircleShape)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Deleted",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp)
+                        ) {
+                            // Subtle pink radial pulse when photo enters the Delete button center
+                            val pp = pulseProgress.value
+                            if (deletePulseTrigger > 0 && pp in 0.01f..0.99f) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val radius = 33.dp.toPx() + (pp * 20.dp.toPx())
+                                    val pulseAlpha = (1f - pp) * 0.48f
+                                    drawCircle(
+                                        color = AccentPink.copy(alpha = pulseAlpha),
+                                        radius = radius,
+                                        style = Stroke(width = 2.dp.toPx())
+                                    )
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                AccentPink.copy(alpha = pulseAlpha * 0.6f),
+                                                Color.Transparent
+                                            ),
+                                            radius = radius
+                                        ),
+                                        radius = radius
                                     )
                                 }
                             }
 
-                            // Outer halo ring
+                            // Outer halo ring (reacts subtly when magnetic threshold is crossed)
                             Box(
                                 modifier = Modifier
                                     .size(82.dp)
@@ -594,24 +634,27 @@ fun PhotoViewerScreen(
                                     .background(
                                         Brush.radialGradient(
                                             colors = listOf(
-                                                AccentPink.copy(alpha = 0.32f),
-                                                AccentViolet.copy(alpha = 0.12f),
+                                                AccentPink.copy(alpha = magneticHaloAlpha),
+                                                AccentViolet.copy(alpha = 0.14f),
                                                 Color.Transparent
                                             )
                                         )
                                     )
                                     .border(
-                                        width = 1.dp,
-                                        color = AccentPink.copy(alpha = 0.35f),
+                                        width = if (isMagneticThresholdReached) 1.5.dp else 1.dp,
+                                        color = AccentPink.copy(alpha = if (isMagneticThresholdReached) 0.72f else 0.35f),
                                         shape = CircleShape
                                     )
                             )
 
-                            // Main gradient circle
+                            // Main gradient circle (actual layout destination for the flying photo)
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .size(66.dp)
+                                    .onGloballyPositioned { coords ->
+                                        deleteButtonCenterInRoot = coords.boundsInRoot().center
+                                    }
                                     .clip(CircleShape)
                                     .background(
                                         Brush.linearGradient(
@@ -755,6 +798,58 @@ fun PhotoViewerScreen(
             }
         }
 
+        // Unclipped Root-Level Flying Photo Overlay (allows smooth entry into the actual Delete button center)
+        activeFlight?.let { flight ->
+            val containerWidthPx = photoContainerSize.width
+            val containerHeightPx = photoContainerSize.height
+            if (containerWidthPx > 0 && containerHeightPx > 0) {
+                val topLeftX = (photoContainerCenterInRoot.x - rootTopLeftInRoot.x - containerWidthPx / 2f).roundToInt()
+                val topLeftY = (photoContainerCenterInRoot.y - rootTopLeftInRoot.y - containerHeightPx / 2f).roundToInt()
+                val densityValue = LocalDensity.current.density
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .offset { IntOffset(topLeftX, topLeftY) }
+                        .size(
+                            width = with(LocalDensity.current) { containerWidthPx.toDp() },
+                            height = with(LocalDensity.current) { containerHeightPx.toDp() }
+                        )
+                        .zIndex(5f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .wrapContentSize()
+                            .padding(horizontal = 10.dp, vertical = 2.dp)
+                            .graphicsLayer {
+                                scaleX = flight.scale
+                                scaleY = flight.scale
+                                translationX = flight.translationX
+                                translationY = flight.translationY
+                                rotationZ = flight.rotationZ
+                                rotationX = flight.rotationX
+                                cameraDistance = 14f * densityValue
+                                alpha = flight.alpha
+                            }
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(
+                                width = 1.5.dp,
+                                color = Color.White.copy(alpha = 0.42f),
+                                shape = RoundedCornerShape(18.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AsyncImage(
+                            model = flight.media.url,
+                            contentDescription = flight.media.title,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.wrapContentSize()
+                        )
+                    }
+                }
+            }
+        }
+
         // Photo Details & Share Bottom Sheet (triggered by top-right Info icon)
         if (showInfoSheet && currentMedia != null) {
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -855,8 +950,13 @@ private fun ZoomableSwipeToTrashPhoto(
     media: MediaItem,
     isCurrentPage: Boolean,
     deleteTriggerNonce: Int,
+    photoCenterInRoot: Offset,
+    deleteButtonCenterInRoot: Offset,
+    isHiddenForFlight: Boolean,
     onZoomChanged: (Boolean) -> Unit,
     onDragStateChanged: (Boolean) -> Unit,
+    onMagneticThresholdChanged: (Boolean) -> Unit,
+    onFlightStateChanged: (ActiveTrashFlightState?) -> Unit,
     onSwipeDownTrash: () -> Unit,
     onVideoClick: () -> Unit
 ) {
@@ -869,27 +969,89 @@ private fun ZoomableSwipeToTrashPhoto(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
 
-    val dragDownAnim = remember { Animatable(0f) }
+    val dragX = remember { Animatable(0f) }
+    val dragY = remember { Animatable(0f) }
+    var velocityTiltZ by remember { mutableFloatStateOf(0f) }
     var isTrashing by remember { mutableStateOf(false) }
 
-    // Trigger Step 2 -> Step 3 -> Step 4 shrink & drop animation when center Delete button is tapped
+    val trashThresholdPx = with(density) { 125.dp.toPx() }
+
+    suspend fun runCurvedTrashFlight(
+        startX: Float,
+        startY: Float,
+        startScale: Float,
+        startRotZ: Float,
+        startRotX: Float
+    ) {
+        val targetX = if (deleteButtonCenterInRoot != Offset.Zero && photoCenterInRoot != Offset.Zero) {
+            deleteButtonCenterInRoot.x - photoCenterInRoot.x
+        } else {
+            0f
+        }
+        val targetY = if (deleteButtonCenterInRoot != Offset.Zero && photoCenterInRoot != Offset.Zero) {
+            deleteButtonCenterInRoot.y - photoCenterInRoot.y
+        } else {
+            (containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.65f
+        }
+
+        // Subtle curved Bezier arc pulling smoothly toward the Delete button's center
+        val arcBiasX = ((startX - targetX) * 0.18f).coerceIn(-120f, 120f)
+        val ctrlX = lerp(startX, targetX, 0.42f) + arcBiasX
+        val ctrlY = lerp(startY, targetY, 0.22f)
+
+        val flightProgress = Animatable(0f)
+        flightProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
+        ) {
+            val t = value
+            val oneMinusT = 1f - t
+            val curX = oneMinusT * oneMinusT * startX + 2f * oneMinusT * t * ctrlX + t * t * targetX
+            val curY = oneMinusT * oneMinusT * startY + 2f * oneMinusT * t * ctrlY + t * t * targetY
+
+            // Accelerate shrinking as the photo is pulled into the Delete icon
+            val shrinkT = t * 0.45f + t * t * 0.55f
+            val curScale = lerp(startScale, 0.06f, shrinkT)
+            val curRotZ = lerp(startRotZ, startRotZ * 1.35f, t)
+            val curRotX = lerp(startRotX, 14f, t)
+            // Keep photo solid as it travels, fading smoothly only as it enters the Delete center
+            val curAlpha = if (t < 0.72f) 1f else (1f - (t - 0.72f) / 0.28f).coerceIn(0f, 1f)
+
+            onFlightStateChanged(
+                ActiveTrashFlightState(
+                    media = media,
+                    translationX = curX,
+                    translationY = curY,
+                    scale = curScale,
+                    alpha = curAlpha,
+                    rotationZ = curRotZ,
+                    rotationX = curRotX
+                )
+            )
+        }
+
+        onSwipeDownTrash()
+        onFlightStateChanged(null)
+        dragX.snapTo(0f)
+        dragY.snapTo(0f)
+        velocityTiltZ = 0f
+        isTrashing = false
+    }
+
+    // Trigger curved flight into the Delete button when the center Delete button is tapped directly
     LaunchedEffect(deleteTriggerNonce) {
         if (deleteTriggerNonce > 0 && isCurrentPage && !isTrashing) {
             isTrashing = true
-            val dropTargetY = (containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.54f
-            dragDownAnim.animateTo(
-                targetValue = dropTargetY,
-                animationSpec = tween(durationMillis = 270)
+            onMagneticThresholdChanged(true)
+            runCurvedTrashFlight(
+                startX = 0f,
+                startY = 0f,
+                startScale = 1f,
+                startRotZ = 2.5f,
+                startRotX = 4f
             )
-            onSwipeDownTrash()
-            dragDownAnim.snapTo(0f)
-            isTrashing = false
         }
     }
-
-    val trashThresholdPx = with(density) { 140.dp.toPx() }
-    val dragProgress = (dragDownAnim.value / trashThresholdPx).coerceIn(0f, 1f)
-    val pastThreshold = dragDownAnim.value >= trashThresholdPx
 
     Box(
         modifier = Modifier
@@ -898,6 +1060,7 @@ private fun ZoomableSwipeToTrashPhoto(
             .pointerInput(media.id) {
                 detectTapGestures(
                     onDoubleTap = {
+                        if (isTrashing) return@detectTapGestures
                         coroutineScope.launch {
                             if (scaleAnim.value > 1.05f) {
                                 offsetX = 0f
@@ -915,6 +1078,9 @@ private fun ZoomableSwipeToTrashPhoto(
             .pointerInput(media.id) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    if (isTrashing) return@awaitEachGesture
+
+                    val velocityTracker = VelocityTracker()
                     var totalDx = 0f
                     var totalDy = 0f
                     var verticalDragLocked = false
@@ -952,13 +1118,14 @@ private fun ZoomableSwipeToTrashPhoto(
                             }
                         } else if (!transformLocked && pressedCount == 1) {
                             val change = event.changes.first()
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
                             val dx = change.position.x - change.previousPosition.x
                             val dy = change.position.y - change.previousPosition.y
                             totalDx += dx
                             totalDy += dy
 
                             if (!verticalDragLocked) {
-                                if (totalDy > touchSlop && abs(totalDy) > abs(totalDx) * 1.25f) {
+                                if (totalDy > touchSlop && abs(totalDy) > abs(totalDx) * 1.15f) {
                                     verticalDragLocked = true
                                     onDragStateChanged(true)
                                 }
@@ -966,9 +1133,31 @@ private fun ZoomableSwipeToTrashPhoto(
 
                             if (verticalDragLocked) {
                                 change.consume()
-                                val nextDrag = (dragDownAnim.value + dy).coerceAtLeast(0f)
+                                val nextX = dragX.value + dx * 0.85f
+                                val nextY = (dragY.value + dy).coerceAtLeast(0f)
+                                val dragRatio = (nextY / trashThresholdPx).coerceIn(0f, 1.4f)
+                                val liveScale = (1f - dragRatio * 0.22f).coerceIn(0.72f, 1f)
+                                val liveRotZ = ((nextX / 360f) * 8f).coerceIn(-10f, 10f)
+                                val liveRotX = (dragRatio * 6f).coerceIn(0f, 8f)
+                                val magneticReached = nextY >= trashThresholdPx
+
+                                velocityTiltZ = liveRotZ
+                                onMagneticThresholdChanged(magneticReached)
+                                onFlightStateChanged(
+                                    ActiveTrashFlightState(
+                                        media = media,
+                                        translationX = nextX,
+                                        translationY = nextY,
+                                        scale = liveScale,
+                                        alpha = 1f,
+                                        rotationZ = liveRotZ,
+                                        rotationX = liveRotX
+                                    )
+                                )
+
                                 coroutineScope.launch {
-                                    dragDownAnim.snapTo(nextDrag)
+                                    dragX.snapTo(nextX)
+                                    dragY.snapTo(nextY)
                                 }
                             }
                         }
@@ -976,27 +1165,63 @@ private fun ZoomableSwipeToTrashPhoto(
 
                     if (verticalDragLocked) {
                         onDragStateChanged(false)
-                        if (dragDownAnim.value >= trashThresholdPx && !isTrashing) {
+                        val velocity = velocityTracker.calculateVelocity()
+                        val shouldTrash = dragY.value >= trashThresholdPx ||
+                            (dragY.value > trashThresholdPx * 0.52f && velocity.y > 950f)
+
+                        if (shouldTrash && !isTrashing) {
                             isTrashing = true
+                            onMagneticThresholdChanged(true)
+                            val startX = dragX.value
+                            val startY = dragY.value
+                            val dragRatio = (startY / trashThresholdPx).coerceIn(0f, 1.4f)
+                            val startScale = (1f - dragRatio * 0.22f).coerceIn(0.72f, 1f)
+                            val velTilt = ((velocity.x / 2400f) * 5f).coerceIn(-6f, 6f)
+                            val startRotZ = (velocityTiltZ + velTilt).coerceIn(-14f, 14f)
+                            val startRotX = (dragRatio * 6f).coerceIn(0f, 8f)
+
                             coroutineScope.launch {
-                                val targetExit = (containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.58f
-                                dragDownAnim.animateTo(
-                                    targetValue = targetExit,
-                                    animationSpec = tween(durationMillis = 220)
+                                runCurvedTrashFlight(
+                                    startX = startX,
+                                    startY = startY,
+                                    startScale = startScale,
+                                    startRotZ = startRotZ,
+                                    startRotX = startRotX
                                 )
-                                onSwipeDownTrash()
-                                dragDownAnim.snapTo(0f)
-                                isTrashing = false
                             }
                         } else {
+                            onMagneticThresholdChanged(false)
                             coroutineScope.launch {
-                                dragDownAnim.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMedium
-                                    )
+                                val startX = dragX.value
+                                val startY = dragY.value
+                                val startRotZ = velocityTiltZ
+                                val springSpec = spring<Float>(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
                                 )
+                                val returnProgress = Animatable(0f)
+                                returnProgress.animateTo(1f, springSpec) {
+                                    val t = value
+                                    val curX = lerp(startX, 0f, t)
+                                    val curY = lerp(startY, 0f, t)
+                                    val dragRatio = (curY / trashThresholdPx).coerceIn(0f, 1.4f)
+                                    val curScale = (1f - dragRatio * 0.22f).coerceIn(0.72f, 1f)
+                                    onFlightStateChanged(
+                                        ActiveTrashFlightState(
+                                            media = media,
+                                            translationX = curX,
+                                            translationY = curY,
+                                            scale = curScale,
+                                            alpha = 1f,
+                                            rotationZ = lerp(startRotZ, 0f, t),
+                                            rotationX = lerp(dragRatio * 6f, 0f, t)
+                                        )
+                                    )
+                                }
+                                dragX.snapTo(0f)
+                                dragY.snapTo(0f)
+                                velocityTiltZ = 0f
+                                onFlightStateChanged(null)
                             }
                         }
                     }
@@ -1004,72 +1229,6 @@ private fun ZoomableSwipeToTrashPhoto(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Step 2 & 3: Glowing Pink Funnel Beam + Downward Chevrons pointing into Trash Button
-        if (dragDownAnim.value > 8f) {
-            val funnelAlpha = if (isTrashing) {
-                (1f - (dragDownAnim.value / ((containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.54f))).coerceIn(0.25f, 1f)
-            } else {
-                (dragProgress * 1.15f).coerceIn(0f, 1f)
-            }
-
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(170.dp)
-                    .align(Alignment.BottomCenter)
-            ) {
-                val w = size.width
-                val h = size.height
-                val topHalfWidth = (w * 0.24f) * (1f - (dragProgress * 0.3f))
-                val bottomHalfWidth = 22.dp.toPx()
-
-                val funnelPath = Path().apply {
-                    moveTo(w / 2f - topHalfWidth, 0f)
-                    lineTo(w / 2f + topHalfWidth, 0f)
-                    lineTo(w / 2f + bottomHalfWidth, h)
-                    lineTo(w / 2f - bottomHalfWidth, h)
-                    close()
-                }
-                drawPath(
-                    path = funnelPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            AccentPink.copy(alpha = 0.22f * funnelAlpha),
-                            AccentPink.copy(alpha = 0.55f * funnelAlpha)
-                        )
-                    )
-                )
-
-                // Triple downward chevron arrows (vvv) inside the beam
-                val chevronSize = 8.dp.toPx()
-                for (i in 0..2) {
-                    val cy = h * (0.48f + i * 0.14f)
-                    val chevronAlpha = ((0.45f + i * 0.25f) * funnelAlpha).coerceIn(0f, 1f)
-                    val chevPath = Path().apply {
-                        moveTo(w / 2f - chevronSize, cy - chevronSize * 0.5f)
-                        lineTo(w / 2f, cy + chevronSize * 0.45f)
-                        lineTo(w / 2f + chevronSize, cy - chevronSize * 0.5f)
-                    }
-                    drawPath(
-                        path = chevPath,
-                        color = Color.White.copy(alpha = chevronAlpha),
-                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                }
-            }
-        }
-
-        // Main High-Resolution Photo inside exact-fit rounded card frame (tilts, glows pink, shrinks & drops into Delete)
-        val dropProgress = if (isTrashing) {
-            (dragDownAnim.value / ((containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.54f)).coerceIn(0f, 1f)
-        } else {
-            dragProgress * 0.35f
-        }
-        val dragScale = (1f - (dropProgress * 0.88f)).coerceIn(0.10f, 1f)
-        val dragAlpha = (1f - (dropProgress * 0.95f)).coerceIn(0f, 1f)
-        val tiltAngle = if (isTrashing) 4.5f * (1f - dropProgress) else 4.5f * dragProgress
-        val isSwipingOrDropping = dragDownAnim.value > 8f
         val isZoomed = scaleAnim.value > 1.02f
 
         Box(
@@ -1084,29 +1243,18 @@ private fun ZoomableSwipeToTrashPhoto(
                     }
                 )
                 .graphicsLayer {
-                    val effectiveScale = scaleAnim.value * dragScale
-                    scaleX = effectiveScale
-                    scaleY = effectiveScale
+                    scaleX = scaleAnim.value
+                    scaleY = scaleAnim.value
                     translationX = offsetX
-                    translationY = offsetY + dragDownAnim.value
-                    rotationZ = tiltAngle
-                    alpha = dragAlpha
+                    translationY = offsetY
+                    alpha = if (isHiddenForFlight) 0f else 1f
                 }
                 .clip(RoundedCornerShape(if (isZoomed) 0.dp else 18.dp))
                 .then(
                     if (!isZoomed) {
                         Modifier.border(
-                            width = if (isSwipingOrDropping) 2.5.dp else 1.5.dp,
-                            brush = if (isSwipingOrDropping) {
-                                Brush.linearGradient(colors = listOf(Color.White, AccentPink))
-                            } else {
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = 0.34f),
-                                        Color.White.copy(alpha = 0.34f)
-                                    )
-                                )
-                            },
+                            width = 1.5.dp,
+                            color = Color.White.copy(alpha = 0.34f),
                             shape = RoundedCornerShape(18.dp)
                         )
                     } else {
@@ -1123,7 +1271,7 @@ private fun ZoomableSwipeToTrashPhoto(
             )
         }
 
-        if (media.isVideo && dragDownAnim.value < 4f) {
+        if (media.isVideo && !isHiddenForFlight) {
             Surface(
                 onClick = onVideoClick,
                 shape = CircleShape,
