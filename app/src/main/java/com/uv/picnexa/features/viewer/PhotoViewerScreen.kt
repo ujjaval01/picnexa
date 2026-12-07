@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -67,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -168,6 +170,16 @@ fun PhotoViewerScreen(
     val deleteIconBounce = remember { Animatable(1f) }
     val deleteIconShake = remember { Animatable(0f) }
     val undoIconSpin = remember { Animatable(0f) }
+    var deleteTriggerNonce by remember { mutableIntStateOf(0) }
+    var deleteBurstTrigger by remember { mutableIntStateOf(0) }
+    val burstProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(deleteBurstTrigger) {
+        if (deleteBurstTrigger > 0) {
+            burstProgress.snapTo(0f)
+            burstProgress.animateTo(1f, tween(durationMillis = 520))
+        }
+    }
 
     // Keep filmstrip synced when swiping the main photo
     LaunchedEffect(pagerState.currentPage, itemsList.size) {
@@ -204,6 +216,7 @@ fun PhotoViewerScreen(
         }
         undoStack.add(record)
         playTrashBounce()
+        deleteBurstTrigger++
 
         val remainingCount = (itemsList.size - 1).coerceAtLeast(0)
         if (remainingCount > 0) {
@@ -363,6 +376,8 @@ fun PhotoViewerScreen(
                         val pageItem = itemsList.getOrNull(pageIdx) ?: return@HorizontalPager
                         ZoomableSwipeToTrashPhoto(
                             media = pageItem,
+                            isCurrentPage = pageIdx == pagerState.currentPage,
+                            deleteTriggerNonce = deleteTriggerNonce,
                             onZoomChanged = { zoomed ->
                                 if (pageIdx == pagerState.currentPage) {
                                     isCurrentPageZoomed = zoomed
@@ -510,11 +525,67 @@ fun PhotoViewerScreen(
                             }
                         }
 
-                        // Center: Prominent Glowing Pink Trash Button with Custom Bounce + Shake Animation
+                        // Center: Prominent Glowing Pink Trash Button with Burst Rays & Success Checkmark
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(82.dp)
+                            modifier = Modifier.size(94.dp)
                         ) {
+                            // Step 4: Radial Pink Burst Rays on Deletion Complete
+                            val bp = burstProgress.value
+                            if (deleteBurstTrigger > 0 && bp in 0.01f..0.99f) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val cx = size.width / 2f
+                                    val cy = size.height / 2f
+                                    val rayAlpha = (1f - bp).coerceIn(0f, 1f)
+                                    val innerR = 34.dp.toPx() + (bp * 8.dp.toPx())
+                                    val outerR = 44.dp.toPx() + (bp * 16.dp.toPx())
+                                    val anglesDeg = listOf(-145f, -118f, -90f, -62f, -35f, 35f, 145f)
+                                    anglesDeg.forEach { deg ->
+                                        val rad = Math.toRadians(deg.toDouble())
+                                        val start = Offset(
+                                            cx + (kotlin.math.cos(rad) * innerR).toFloat(),
+                                            cy + (kotlin.math.sin(rad) * innerR).toFloat()
+                                        )
+                                        val end = Offset(
+                                            cx + (kotlin.math.cos(rad) * outerR).toFloat(),
+                                            cy + (kotlin.math.sin(rad) * outerR).toFloat()
+                                        )
+                                        drawLine(
+                                            color = AccentPink.copy(alpha = rayAlpha),
+                                            start = start,
+                                            end = end,
+                                            strokeWidth = 2.5.dp.toPx(),
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                }
+
+                                // Success Checkmark Circle above Pink Trash Button
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .graphicsLayer {
+                                            val s = if (bp < 0.3f) (bp / 0.3f) else 1f
+                                            scaleX = s
+                                            scaleY = s
+                                            alpha = (1f - ((bp - 0.55f).coerceAtLeast(0f) / 0.45f)).coerceIn(0f, 1f)
+                                            translationY = -12.dp.toPx() - (bp * 8.dp.toPx())
+                                        }
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(AccentPink)
+                                        .border(1.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Deleted",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+
                             // Outer halo ring
                             Box(
                                 modifier = Modifier
@@ -551,7 +622,7 @@ fun PhotoViewerScreen(
                                         )
                                     )
                                     .clickable {
-                                        triggerTrash(currentMedia)
+                                        deleteTriggerNonce++
                                     }
                             ) {
                                 Icon(
@@ -782,6 +853,8 @@ private fun GlassCircleActionButton(
 @Composable
 private fun ZoomableSwipeToTrashPhoto(
     media: MediaItem,
+    isCurrentPage: Boolean,
+    deleteTriggerNonce: Int,
     onZoomChanged: (Boolean) -> Unit,
     onDragStateChanged: (Boolean) -> Unit,
     onSwipeDownTrash: () -> Unit,
@@ -798,6 +871,21 @@ private fun ZoomableSwipeToTrashPhoto(
 
     val dragDownAnim = remember { Animatable(0f) }
     var isTrashing by remember { mutableStateOf(false) }
+
+    // Trigger Step 2 -> Step 3 -> Step 4 shrink & drop animation when center Delete button is tapped
+    LaunchedEffect(deleteTriggerNonce) {
+        if (deleteTriggerNonce > 0 && isCurrentPage && !isTrashing) {
+            isTrashing = true
+            val dropTargetY = (containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.54f
+            dragDownAnim.animateTo(
+                targetValue = dropTargetY,
+                animationSpec = tween(durationMillis = 270)
+            )
+            onSwipeDownTrash()
+            dragDownAnim.snapTo(0f)
+            isTrashing = false
+        }
+    }
 
     val trashThresholdPx = with(density) { 140.dp.toPx() }
     val dragProgress = (dragDownAnim.value / trashThresholdPx).coerceIn(0f, 1f)
@@ -916,62 +1004,72 @@ private fun ZoomableSwipeToTrashPhoto(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Real Trash Box Target at bottom-center when swiping down
+        // Step 2 & 3: Glowing Pink Funnel Beam + Downward Chevrons pointing into Trash Button
         if (dragDownAnim.value > 8f) {
-            val lidTilt = if (pastThreshold) -26f else -8f * dragProgress
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            val funnelAlpha = if (isTrashing) {
+                (1f - (dragDownAnim.value / ((containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.54f))).coerceIn(0.25f, 1f)
+            } else {
+                (dragProgress * 1.15f).coerceIn(0f, 1f)
+            }
+
+            Canvas(
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .height(170.dp)
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp)
-                    .graphicsLayer {
-                        alpha = (dragProgress * 1.25f).coerceIn(0f, 1f)
-                        val indicatorScale = 0.82f + (dragProgress * 0.28f)
-                        scaleX = indicatorScale
-                        scaleY = indicatorScale
-                    }
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (pastThreshold) AccentPink else Color(0xFF261F30),
-                    border = BorderStroke(
-                        1.5.dp,
-                        if (pastThreshold) Color.White.copy(alpha = 0.85f) else AccentPink.copy(alpha = 0.45f)
-                    ),
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Drop into Trash",
-                            tint = Color.White,
-                            modifier = Modifier
-                                .size(28.dp)
-                                .graphicsLayer {
-                                    rotationZ = lidTilt
-                                }
-                        )
-                    }
+                val w = size.width
+                val h = size.height
+                val topHalfWidth = (w * 0.24f) * (1f - (dragProgress * 0.3f))
+                val bottomHalfWidth = 22.dp.toPx()
+
+                val funnelPath = Path().apply {
+                    moveTo(w / 2f - topHalfWidth, 0f)
+                    lineTo(w / 2f + topHalfWidth, 0f)
+                    lineTo(w / 2f + bottomHalfWidth, h)
+                    lineTo(w / 2f - bottomHalfWidth, h)
+                    close()
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = if (pastThreshold) "Release to Trash" else "Drop into Trash",
-                    color = if (pastThreshold) AccentPink else Color.White.copy(alpha = 0.85f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                drawPath(
+                    path = funnelPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            AccentPink.copy(alpha = 0.22f * funnelAlpha),
+                            AccentPink.copy(alpha = 0.55f * funnelAlpha)
+                        )
+                    )
                 )
+
+                // Triple downward chevron arrows (vvv) inside the beam
+                val chevronSize = 8.dp.toPx()
+                for (i in 0..2) {
+                    val cy = h * (0.48f + i * 0.14f)
+                    val chevronAlpha = ((0.45f + i * 0.25f) * funnelAlpha).coerceIn(0f, 1f)
+                    val chevPath = Path().apply {
+                        moveTo(w / 2f - chevronSize, cy - chevronSize * 0.5f)
+                        lineTo(w / 2f, cy + chevronSize * 0.45f)
+                        lineTo(w / 2f + chevronSize, cy - chevronSize * 0.5f)
+                    }
+                    drawPath(
+                        path = chevPath,
+                        color = Color.White.copy(alpha = chevronAlpha),
+                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
             }
         }
 
-        // Main High-Resolution Photo inside exact-fit rounded card frame (shrinks into trash box as dragged down)
+        // Main High-Resolution Photo inside exact-fit rounded card frame (tilts, glows pink, shrinks & drops into Delete)
         val dropProgress = if (isTrashing) {
-            (dragDownAnim.value / ((containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.58f)).coerceIn(0f, 1f)
+            (dragDownAnim.value / ((containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.54f)).coerceIn(0f, 1f)
         } else {
-            dragProgress * 0.45f
+            dragProgress * 0.35f
         }
-        val dragScale = (1f - (dropProgress * 0.84f)).coerceIn(0.14f, 1f)
-        val dragAlpha = (1f - (dropProgress * 0.92f)).coerceIn(0f, 1f)
+        val dragScale = (1f - (dropProgress * 0.88f)).coerceIn(0.10f, 1f)
+        val dragAlpha = (1f - (dropProgress * 0.95f)).coerceIn(0f, 1f)
+        val tiltAngle = if (isTrashing) 4.5f * (1f - dropProgress) else 4.5f * dragProgress
+        val isSwipingOrDropping = dragDownAnim.value > 8f
         val isZoomed = scaleAnim.value > 1.02f
 
         Box(
@@ -991,14 +1089,24 @@ private fun ZoomableSwipeToTrashPhoto(
                     scaleY = effectiveScale
                     translationX = offsetX
                     translationY = offsetY + dragDownAnim.value
+                    rotationZ = tiltAngle
                     alpha = dragAlpha
                 }
                 .clip(RoundedCornerShape(if (isZoomed) 0.dp else 18.dp))
                 .then(
                     if (!isZoomed) {
                         Modifier.border(
-                            width = 1.5.dp,
-                            color = Color.White.copy(alpha = 0.34f),
+                            width = if (isSwipingOrDropping) 2.5.dp else 1.5.dp,
+                            brush = if (isSwipingOrDropping) {
+                                Brush.linearGradient(colors = listOf(Color.White, AccentPink))
+                            } else {
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.34f),
+                                        Color.White.copy(alpha = 0.34f)
+                                    )
+                                )
+                            },
                             shape = RoundedCornerShape(18.dp)
                         )
                     } else {
