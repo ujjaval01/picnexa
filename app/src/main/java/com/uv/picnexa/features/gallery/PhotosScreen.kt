@@ -1,7 +1,10 @@
 package com.uv.picnexa.features.gallery
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -284,49 +288,139 @@ fun PhotosScreen(
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding())
         ) {
-            // Permission request banner if permission is not yet granted
             if (!hasPermission) {
-                Surface(
-                    color = Color(0xFFF2EEDF),
-                    modifier = Modifier.fillMaxWidth()
+                val dark = isDarkTheme()
+                val accentPurple = Color(0xFF8C5CFF)
+                val accentPink = Color(0xFFFF4D8D)
+                val cardBg = if (dark) Color(0xCC181526) else Color.White.copy(alpha = 0.78f)
+                val titleColor = if (dark) Color.White else Color(0xFF171622)
+                val subColor = if (dark) Color.White.copy(alpha = 0.68f) else Color(0xFF5D5B6B)
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = 80.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Storage Permission Required",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF25251F)
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = cardBg,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    accentPurple.copy(alpha = 0.55f),
+                                    accentPink.copy(alpha = 0.45f)
+                                )
                             )
+                        ),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                accentPurple.copy(alpha = 0.25f),
+                                                accentPink.copy(alpha = 0.25f)
+                                            )
+                                        )
+                                    )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PhotoLibrary,
+                                    contentDescription = null,
+                                    tint = accentPurple,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
                             Text(
-                                text = "Grant permission to view real photos and videos from your device.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF777365)
+                                text = "Permission Required",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = titleColor,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = "To view and manage your photos and videos, please allow media storage permission.",
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                color = subColor,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(22.dp))
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(accentPurple, accentPink)
+                                        )
+                                    )
+                                    .clickable {
+                                        val permissionsToRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            arrayOf(
+                                                android.Manifest.permission.READ_MEDIA_IMAGES,
+                                                android.Manifest.permission.READ_MEDIA_VIDEO
+                                            )
+                                        } else {
+                                            arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                                        }
+                                        permissionLauncher.launch(permissionsToRequest)
+                                    }
+                                    .padding(horizontal = 28.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = "Allow Permission",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Text(
+                                text = "Open App Settings",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = accentPurple,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        val intent = Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.parse("package:${context.packageName}")
+                                        ).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                        context.startActivity(intent)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
-
-                        PicnexaActionButton(
-                            text = "Grant",
-                            onClick = {
-                                val permissionsToRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    arrayOf(
-                                        android.Manifest.permission.READ_MEDIA_IMAGES,
-                                        android.Manifest.permission.READ_MEDIA_VIDEO
-                                    )
-                                } else {
-                                    arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
-                                }
-                                permissionLauncher.launch(permissionsToRequest)
-                            },
-                            isPrimary = true
-                        )
                     }
                 }
-            } else if (!hasInstantDeleteAccess && !dismissInstantDeleteBanner && onBackClick == null) {
+            } else {
+                if (!hasInstantDeleteAccess && !dismissInstantDeleteBanner && onBackClick == null) {
                 val dark = isDarkTheme()
                 val accentPurple = Color(0xFF8C5CFF)
                 val accentPink = Color(0xFFFF4D8D)
@@ -503,6 +597,7 @@ fun PhotosScreen(
                         }
                     }
                 }
+            }
             }
         }
         }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -43,11 +44,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uv.picnexa.core.design.PicnexaAlbumCard
+import com.uv.picnexa.core.design.PicnexaEmptyState
 import com.uv.picnexa.core.design.PicnexaGlassBackground
 import com.uv.picnexa.core.theme.brandGold
 import com.uv.picnexa.data.media.AlbumItem
+import com.uv.picnexa.data.media.DeviceMediaFetcher
 import com.uv.picnexa.data.media.LocalGalleryStore
-import com.uv.picnexa.data.media.SampleDataProvider
 import java.util.Locale
 
 @Composable
@@ -79,7 +81,7 @@ fun AlbumsScreen(
                 }
                 .sortedByDescending { it.itemCount }
         } else {
-            SampleDataProvider.sampleAlbums
+            emptyList()
         }
     }
 
@@ -138,6 +140,20 @@ fun AlbumsScreen(
                 }
             }
         ) { innerPadding ->
+        if (displayAlbums.isEmpty()) {
+            PicnexaEmptyState(
+                title = if (!DeviceMediaFetcher.hasMediaPermission(context)) "Permission Required" else "No Albums Yet",
+                description = if (!DeviceMediaFetcher.hasMediaPermission(context)) {
+                    "Allow media storage permission to view and manage your albums."
+                } else {
+                    "No photo or video albums found on your device."
+                },
+                icon = Icons.Default.PhotoLibrary,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+        } else {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(
@@ -195,6 +211,7 @@ fun AlbumsScreen(
                     )
                 }
             }
+        }
         }
 
         if (showCreateDialog) {

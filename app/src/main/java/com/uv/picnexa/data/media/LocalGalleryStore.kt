@@ -49,12 +49,12 @@ object LocalGalleryStore {
         }
         if (isLoading && !forceRefresh) return
 
-        // Show sample media immediately only if nothing is loaded yet and no permission
-        if (!initialized && !hasPermission) {
-            _activeMedia.value = SampleDataProvider.sampleMediaList.filter { !it.isTrash && !it.isVault }
-            _trashMedia.value = SampleDataProvider.sampleMediaList.filter { it.isTrash || it.isDuplicate || it.isBlurry }
+        // Do not show fake/sample media when storage permission is not granted
+        if (!hasPermission) {
+            _activeMedia.value = emptyList()
+            _trashMedia.value = emptyList()
+            initializedWithDeviceMedia = false
             initialized = true
-            prewarmThumbnails(appContext, _activeMedia.value)
             return
         }
 
@@ -62,18 +62,11 @@ object LocalGalleryStore {
         scope.launch {
             try {
                 val source = if (hasPermission) {
-                    val deviceMedia = DeviceMediaFetcher.fetchDeviceMedia(appContext)
-                    if (deviceMedia.isNotEmpty()) {
-                        initializedWithDeviceMedia = true
-                        deviceMedia
-                    } else {
-                        initializedWithDeviceMedia = false
-                        SampleDataProvider.sampleMediaList
-                    }
+                    DeviceMediaFetcher.fetchDeviceMedia(appContext)
                 } else {
-                    initializedWithDeviceMedia = false
-                    SampleDataProvider.sampleMediaList
+                    emptyList()
                 }
+                initializedWithDeviceMedia = hasPermission && source.isNotEmpty()
 
                 val trashedIds = _trashMedia.value.map { it.id }.toSet()
                 val active = source.filter { !it.isTrash && !it.isVault && it.id !in trashedIds }
