@@ -320,20 +320,20 @@ fun PicnexaFilterChip(
 ) {
     val dark = isDarkTheme()
     val bgColor = when {
-        dark && selected -> Color(0xFF8C5CFF).copy(alpha = 0.36f)
-        dark && !selected -> Color.White.copy(alpha = 0.08f)
-        !dark && selected -> Color(0xFFFFF4E0).copy(alpha = 0.92f)
-        else -> Color.White.copy(alpha = 0.52f)
+        dark && selected -> Color(0xFF7B4DFF)
+        dark && !selected -> Color(0xFF231F35).copy(alpha = 0.88f)
+        !dark && selected -> Color(0xFFFFF4E0)
+        else -> Color.White.copy(alpha = 0.86f)
     }
     val borderColor = when {
-        dark && selected -> Color(0xFFB388FF).copy(alpha = 0.65f)
-        dark && !selected -> Color.White.copy(alpha = 0.16f)
-        !dark && selected -> Color(0xFFE8D5B5)
-        else -> Color.White.copy(alpha = 0.82f)
+        dark && selected -> Color(0xFFB388FF)
+        dark && !selected -> Color.White.copy(alpha = 0.24f)
+        !dark && selected -> Color(0xFFD9BE94)
+        else -> Color.White
     }
     val textColor = when {
         dark -> Color.White
-        else -> Color(0xFF25251F)
+        else -> Color(0xFF1D1C24)
     }
 
     Surface(
@@ -344,15 +344,18 @@ fun PicnexaFilterChip(
         modifier = modifier.height(36.dp)
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
                 ),
-                color = textColor
+                color = textColor,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
@@ -852,8 +855,8 @@ fun PicnexaSelectionActionBar(
     }
 
     val allFavorited = selectedItems.isNotEmpty() && selectedItems.all { it.isFavorite }
-    val glassBg = if (dark) Color(0xE61A172A) else Color.White.copy(alpha = 0.88f)
-    val glassBorder = if (dark) Color.White.copy(alpha = 0.18f) else Color.White
+    val glassBg = if (dark) Color(0xF51A172B) else Color.White.copy(alpha = 0.95f)
+    val glassBorder = if (dark) Color.White.copy(alpha = 0.28f) else Color(0xFFDAD5E8)
     val textPrimary = if (dark) Color.White else Color(0xFF18181A)
     val accentPurple = Color(0xFF8C5CFF)
 

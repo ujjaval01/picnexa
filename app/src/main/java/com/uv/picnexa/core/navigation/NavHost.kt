@@ -124,6 +124,7 @@ fun PicnexaNavHost(
                             navController.navigate("${NavRoutes.PHOTO_VIEWER}/$encodedId")
                         },
                         onSearchClick = { navController.navigate(NavRoutes.SEARCH) },
+                        onCalendarClick = { navController.navigate(NavRoutes.CALENDAR) },
                         onSelectionMode = { /* handled internally */ },
                         onSelectionModeChange = { active -> isPhotosSelectionActive = active }
                     )
@@ -306,14 +307,14 @@ fun PicnexaNavHost(
             }
         }
 
-        // Glassmorphic Floating Bottom Navigation Bar (Left: Photos & Albums pill, Right: Settings circle)
+        // Floating Bottom Navigation Bar (Less transparent, high-contrast visibility)
         if (showBottomBar) {
             val dark = isDarkTheme()
-            val glassCapsuleBg = if (dark) Color(0xCC1B1829) else Color.White.copy(alpha = 0.72f)
-            val glassBorderColor = if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.90f)
-            val activePillColor = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.94f)
-            val activeTextColor = if (dark) Color.White else Color(0xFF18181A)
-            val inactiveTextColor = if (dark) Color.White.copy(alpha = 0.72f) else Color(0xFF3A3942)
+            val glassCapsuleBg = if (dark) Color(0xF21C192B) else Color.White.copy(alpha = 0.93f)
+            val glassBorderColor = if (dark) Color.White.copy(alpha = 0.24f) else Color(0xFFD8D4E6)
+            val activePillColor = if (dark) Color(0xFF393254) else Color(0xFFEDEAF8)
+            val activeTextColor = if (dark) Color.White else Color(0xFF171622)
+            val inactiveTextColor = if (dark) Color.White.copy(alpha = 0.88f) else Color(0xFF32303D)
 
             val navigateToTab: (String) -> Unit = { route ->
                 if (currentRoute != route) {

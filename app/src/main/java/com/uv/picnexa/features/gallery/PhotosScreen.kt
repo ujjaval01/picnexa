@@ -25,7 +25,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as lazyRowItems
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -34,22 +37,32 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -96,6 +109,7 @@ fun PhotosScreen(
     onPhotoClick: (mediaId: String, mediaList: List<String>, initialIndex: Int) -> Unit,
     onSearchClick: () -> Unit,
     onSelectionMode: () -> Unit,
+    onCalendarClick: () -> Unit = {},
     initialFilter: String = "All",
     onBackClick: (() -> Unit)? = null,
     onSelectionModeChange: (Boolean) -> Unit = {},
@@ -105,7 +119,12 @@ fun PhotosScreen(
     val coroutineScope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
     var selectedFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
-    val gridColumns by remember { mutableIntStateOf(3) }
+    var gridColumns by remember { mutableIntStateOf(3) }
+    var sortOption by remember { mutableStateOf("Newest") }
+    var showSortMenu by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    var showCreateAlbumDialog by remember { mutableStateOf(false) }
+    var newAlbumName by remember { mutableStateOf("") }
     var isSelectionMode by remember { mutableStateOf(false) }
     val selectedMediaIds = remember { mutableStateListOf<String>() }
 
@@ -195,12 +214,20 @@ fun PhotosScreen(
         }
     }
 
-    val filteredMedia = remember(allMedia, selectedFilter) {
-        when (selectedFilter) {
+    val filteredMedia = remember(allMedia, selectedFilter, sortOption) {
+        val base = when (selectedFilter) {
             "Photos" -> allMedia.filter { !it.isVideo }
             "Videos" -> allMedia.filter { it.isVideo }
             "Favorites" -> allMedia.filter { it.isFavorite }
             else -> allMedia
+        }
+        when (sortOption) {
+            "Oldest" -> base.reversed()
+            "Name" -> base.sortedBy { it.title.lowercase() }
+            "Size" -> base.sortedByDescending {
+                it.size.substringBefore(" ").toDoubleOrNull() ?: 0.0
+            }
+            else -> base // "Newest" (already sorted newest first)
         }
     }
 
@@ -240,7 +267,8 @@ fun PhotosScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                            .statusBarsPadding()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = onBackClick) {
@@ -258,48 +286,134 @@ fun PhotosScreen(
                         )
                     }
                 } else {
-                    Column(modifier = Modifier.padding(top = 8.dp)) {
-                        // Header Bar
+                    Column(
+                        modifier = Modifier
+                            .statusBarsPadding()
+                            .padding(top = 0.dp)
+                    ) {
+                        // Header Bar (Reduced top space + Calendar, Sort & Filter, More ⋮)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                                .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             PicnexaBrandLogo()
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = onSearchClick) {
+                                // 1. Calendar
+                                IconButton(onClick = onCalendarClick) {
                                     Icon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = "Search",
+                                        imageVector = Icons.Outlined.CalendarMonth,
+                                        contentDescription = "Calendar View",
                                         tint = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.padding(2.dp)
+                                        modifier = Modifier.size(23.dp)
                                     )
                                 }
 
-                                IconButton(onClick = { }) {
-                                    Icon(
-                                        imageVector = Icons.Default.NotificationsNone,
-                                        contentDescription = "Notifications",
-                                        tint = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.padding(2.dp)
-                                    )
+                                // 2. Sort & Filter
+                                Box {
+                                    IconButton(onClick = { showSortMenu = true }) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                                            contentDescription = "Sort & Filter",
+                                            tint = MaterialTheme.colorScheme.onBackground,
+                                            modifier = Modifier.size(23.dp)
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showSortMenu,
+                                        onDismissRequest = { showSortMenu = false }
+                                    ) {
+                                        listOf(
+                                            "Newest" to "Date (Newest First)",
+                                            "Oldest" to "Date (Oldest First)",
+                                            "Name" to "Name (A–Z)",
+                                            "Size" to "Size (Largest First)"
+                                        ).forEach { (key, label) ->
+                                            DropdownMenuItem(
+                                                text = { Text(label) },
+                                                trailingIcon = {
+                                                    if (sortOption == key) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Check,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                },
+                                                onClick = {
+                                                    sortOption = key
+                                                    showSortMenu = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // 3. More (⋮): Grid Layout, Select Photos, Create Album
+                                Box {
+                                    IconButton(onClick = { showMoreMenu = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.MoreVert,
+                                            contentDescription = "More Options",
+                                            tint = MaterialTheme.colorScheme.onBackground,
+                                            modifier = Modifier.size(23.dp)
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showMoreMenu,
+                                        onDismissRequest = { showMoreMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Grid Layout (${gridColumns}x)") },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.GridView, contentDescription = null)
+                                            },
+                                            onClick = {
+                                                gridColumns = when (gridColumns) {
+                                                    3 -> 4
+                                                    4 -> 2
+                                                    else -> 3
+                                                }
+                                                showMoreMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Select Photos") },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.SelectAll, contentDescription = null)
+                                            },
+                                            onClick = {
+                                                isSelectionMode = true
+                                                showMoreMenu = false
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Create Album") },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.CreateNewFolder, contentDescription = null)
+                                            },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                showCreateAlbumDialog = true
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        // Filter Chips Bar
-                        Row(
+                        // Responsive Filter Chips Bar (never truncates Favorites on small screens)
+                        LazyRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(vertical = 4.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf("All", "Photos", "Videos", "Favorites").forEach { filter ->
+                            lazyRowItems(listOf("All", "Photos", "Videos", "Favorites")) { filter ->
                                 PicnexaFilterChip(
                                     selected = selectedFilter == filter,
                                     onClick = { selectedFilter = filter },
@@ -657,6 +771,38 @@ fun PhotosScreen(
                 .navigationBarsPadding()
                 .padding(bottom = 14.dp)
         )
+
+        if (showCreateAlbumDialog) {
+            AlertDialog(
+                onDismissRequest = { showCreateAlbumDialog = false },
+                title = { Text("Create New Album") },
+                text = {
+                    OutlinedTextField(
+                        value = newAlbumName,
+                        onValueChange = { newAlbumName = it },
+                        label = { Text("Album Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            newAlbumName = ""
+                            showCreateAlbumDialog = false
+                            isSelectionMode = true
+                        }
+                    ) {
+                        Text("Create", color = brandGold(), fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCreateAlbumDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
         }
     }
 }
