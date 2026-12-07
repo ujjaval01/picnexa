@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.uv.picnexa.core.design.PicnexaBrandLogo
 import com.uv.picnexa.core.design.PicnexaEmptyState
 import com.uv.picnexa.core.design.PicnexaGlassBackground
 import com.uv.picnexa.core.design.PicnexaMediaCard
@@ -198,60 +197,33 @@ fun CalendarScreen(
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
-                // 1. TOP HEADER BAR
+                // 1. TOP HEADER BAR (Clean: Back Arrow + Calendar title/subtitle)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 6.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = textPrimary
-                            )
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(pillBg)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CalendarMonth,
-                                contentDescription = null,
-                                tint = CalPurple,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "Calendar",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary
-                            )
-                            Text(
-                                text = "Browse your photos by date",
-                                fontSize = 11.sp,
-                                color = textSecondary
-                            )
-                        }
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = textPrimary
+                        )
                     }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = if (dark) Color(0xFF2A241B) else Color(0xFFFBF1DA),
-                        border = BorderStroke(1.dp, Color(0xFFD2B56F).copy(alpha = 0.45f))
-                    ) {
-                        Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
-                            PicnexaBrandLogo()
-                        }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Column {
+                        Text(
+                            text = "Calendar",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textPrimary
+                        )
+                        Text(
+                            text = "Browse your photos by date",
+                            fontSize = 12.sp,
+                            color = textSecondary
+                        )
                     }
                 }
 
@@ -440,7 +412,7 @@ fun CalendarScreen(
                                             },
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .aspectRatio(0.95f)
+                                                .aspectRatio(0.72f)
                                         )
                                     }
                                 }
@@ -624,45 +596,35 @@ private fun CalendarDayCell(
     val cellBg = when {
         isSelected -> CalPurple
         !isCurrentMonth -> Color.Transparent
-        dayItems.isNotEmpty() -> if (dark) Color(0xFF221E36) else Color(0xFFF6F4FC)
-        else -> if (dark) Color.White.copy(alpha = 0.04f) else Color(0xFFF9F8FC)
+        dayItems.isNotEmpty() -> if (dark) Color(0xFF221E36) else Color(0xFFF3F2F8)
+        else -> if (dark) Color.White.copy(alpha = 0.04f) else Color(0xFFF8F7FC)
+    }
+
+    val cellBorder = when {
+        isSelected -> Color(0xFFB388FF)
+        !isCurrentMonth -> Color.Transparent
+        dayItems.isNotEmpty() -> if (dark) Color.White.copy(alpha = 0.14f) else Color(0xFFE0DEEC)
+        else -> if (dark) Color.White.copy(alpha = 0.06f) else Color(0xFFECEAF5)
     }
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(cellBg)
-            .then(
-                if (isSelected) {
-                    Modifier.border(1.5.dp, Color(0xFFB388FF), RoundedCornerShape(10.dp))
-                } else {
-                    Modifier
-                }
-            )
+            .border(width = if (isSelected) 1.5.dp else 0.8.dp, color = cellBorder, shape = RoundedCornerShape(12.dp))
             .clickable(enabled = isCurrentMonth, onClick = onClick)
             .padding(3.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Text(
-                text = day.toString(),
-                fontSize = 11.sp,
-                fontWeight = if (isSelected || dayItems.isNotEmpty()) FontWeight.Bold else FontWeight.Medium,
-                color = when {
-                    isSelected -> Color.White
-                    !isCurrentMonth -> textSecondary.copy(alpha = 0.4f)
-                    else -> textPrimary
-                }
-            )
-
-            if (firstItem != null) {
+        if (firstItem != null) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxSize()
+            ) {
                 val thumbReq = remember(firstItem.id, firstItem.url) {
                     ImageRequest.Builder(context)
                         .data(firstItem.url)
-                        .size(96, 96)
+                        .size(128, 128)
                         .memoryCacheKey("cal_${firstItem.id}")
                         .allowHardware(true)
                         .crossfade(false)
@@ -675,32 +637,32 @@ private fun CalendarDayCell(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(top = 2.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(9.dp))
                 )
-            } else if (hasPhotos || hasVideos) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                ) {
-                    if (hasPhotos) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) Color.White else CalPurple)
-                        )
+
+                Text(
+                    text = day.toString(),
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (isSelected) Color.White else textPrimary,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 1.dp)
+                )
+            }
+        } else {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Text(
+                    text = day.toString(),
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = when {
+                        isSelected -> Color.White
+                        !isCurrentMonth -> textSecondary.copy(alpha = 0.4f)
+                        else -> textPrimary
                     }
-                    if (hasVideos) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(CalAmber)
-                        )
-                    }
-                }
+                )
             }
         }
     }
