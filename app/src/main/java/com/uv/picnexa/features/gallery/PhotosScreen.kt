@@ -1,5 +1,6 @@
 package com.uv.picnexa.features.gallery
 
+import android.content.Context
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -113,6 +114,16 @@ fun PhotosScreen(
     ) { _ ->
         hasPermission = DeviceMediaFetcher.hasMediaPermission(context)
         LocalGalleryStore.ensureInitialized(context, forceRefresh = hasPermission)
+        if (hasPermission &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            !MediaStorageHelper.hasSilentManageMediaAccess(context)
+        ) {
+            val prefs = context.getSharedPreferences("picnexa_prefs", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("asked_manage_media_once", false)) {
+                prefs.edit().putBoolean("asked_manage_media_once", true).apply()
+                MediaStorageHelper.openInstantDeletePermissionSettings(context)
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -127,6 +138,14 @@ fun PhotosScreen(
                 arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
             }
             permissionLauncher.launch(permissionsToRequest)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            !MediaStorageHelper.hasSilentManageMediaAccess(context)
+        ) {
+            val prefs = context.getSharedPreferences("picnexa_prefs", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("asked_manage_media_once", false)) {
+                prefs.edit().putBoolean("asked_manage_media_once", true).apply()
+                MediaStorageHelper.openInstantDeletePermissionSettings(context)
+            }
         }
     }
 
