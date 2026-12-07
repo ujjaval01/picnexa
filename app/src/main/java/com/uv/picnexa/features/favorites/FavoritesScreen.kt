@@ -4,16 +4,27 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,12 +39,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.uv.picnexa.core.design.PicnexaEmptyState
 import com.uv.picnexa.core.design.PicnexaGlassBackground
 import com.uv.picnexa.core.design.PicnexaMediaCard
 import com.uv.picnexa.core.design.PicnexaSelectionActionBar
 import com.uv.picnexa.core.design.PicnexaTopBar
+import com.uv.picnexa.core.theme.brandGold
 import com.uv.picnexa.data.media.LocalGalleryStore
 import kotlinx.coroutines.launch
 
@@ -70,7 +84,61 @@ fun FavoritesScreen(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                PicnexaTopBar(title = "Favorites")
+                if (isSelectionMode) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                isSelectionMode = false
+                                selectedIds.clear()
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Cancel Selection",
+                                    tint = brandGold()
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "${selectedIds.size} Selected",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = brandGold()
+                            )
+                        }
+
+                        // Select All / Deselect All Toggle Button
+                        val isAllSelected = selectedIds.size >= favorites.size && favorites.isNotEmpty()
+                        TextButton(
+                            onClick = {
+                                if (isAllSelected) {
+                                    selectedIds.clear()
+                                    isSelectionMode = false
+                                } else {
+                                    selectedIds.clear()
+                                    selectedIds.addAll(favorites.map { it.id })
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = if (isAllSelected) "Deselect All" else "Select All",
+                                fontWeight = FontWeight.Bold,
+                                color = brandGold(),
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
+                } else {
+                    PicnexaTopBar(title = "Favorites")
+                }
             }
         ) { innerPadding ->
         PullToRefreshBox(
@@ -97,13 +165,13 @@ fun FavoritesScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = innerPadding.calculateTopPadding() + 8.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 16.dp
+                    start = 3.dp,
+                    end = 3.dp,
+                    top = 8.dp,
+                    bottom = 96.dp
                 ),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(favorites) { media ->

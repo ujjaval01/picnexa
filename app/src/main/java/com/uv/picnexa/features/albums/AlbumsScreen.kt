@@ -162,6 +162,26 @@ fun AlbumsScreen(
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Select All / Deselect All
+                                val isAllSelected = selectedAlbumIds.size >= displayAlbums.size && displayAlbums.isNotEmpty()
+                                TextButton(
+                                    onClick = {
+                                        if (isAllSelected) {
+                                            selectedAlbumIds.clear()
+                                        } else {
+                                            selectedAlbumIds.clear()
+                                            selectedAlbumIds.addAll(displayAlbums.map { it.id })
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (isAllSelected) "Deselect All" else "Select All",
+                                        fontWeight = FontWeight.Bold,
+                                        color = brandGold(),
+                                        fontSize = 14.sp
+                                    )
+                                }
+
                                 // Info Action
                                 IconButton(onClick = { showInfoDialog = true }) {
                                     Icon(
