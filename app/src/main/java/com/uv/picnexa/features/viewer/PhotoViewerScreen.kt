@@ -67,6 +67,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -97,6 +98,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieClipSpec
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.rememberLottieAnimatable
 import com.airbnb.lottie.compose.rememberLottieComposition
@@ -161,8 +163,11 @@ fun PhotoViewerScreen(
     var isDraggingDown by remember { mutableStateOf(false) }
     var showInfoSheet by remember { mutableStateOf(false) }
 
-    // Instant Undo state for the action-bar Undo button
-    var lastTrashedRecord by remember { mutableStateOf<LocalGalleryStore.TrashedRecord?>(null) }
+    // Instant Undo stack (max 2 photos can be undone at a time)
+    val undoStack = remember { mutableStateListOf<LocalGalleryStore.TrashedRecord>() }
+    val deleteIconBounce = remember { Animatable(1f) }
+    val deleteIconShake = remember { Animatable(0f) }
+    val undoIconSpin = remember { Animatable(0f) }
 
     // Keep filmstrip synced when swiping the main photo
     LaunchedEffect(pagerState.currentPage, itemsList.size) {
@@ -176,10 +181,29 @@ fun PhotoViewerScreen(
     val currentIndex = pagerState.currentPage.coerceIn(0, (itemsList.size - 1).coerceAtLeast(0))
     val currentMedia = itemsList.getOrNull(currentIndex)
 
+    fun playTrashBounce() {
+        coroutineScope.launch {
+            deleteIconBounce.snapTo(1f)
+            deleteIconBounce.animateTo(1.32f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+            deleteIconBounce.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+        coroutineScope.launch {
+            deleteIconShake.snapTo(0f)
+            deleteIconShake.animateTo(-14f, tween(55))
+            deleteIconShake.animateTo(14f, tween(65))
+            deleteIconShake.animateTo(-8f, tween(55))
+            deleteIconShake.animateTo(0f, tween(55))
+        }
+    }
+
     fun triggerTrash(media: MediaItem) {
         val currentPageIdx = pagerState.currentPage
         val record = LocalGalleryStore.moveToTrash(media.id) ?: return
-        lastTrashedRecord = record
+        if (undoStack.size >= 2) {
+            undoStack.removeAt(0)
+        }
+        undoStack.add(record)
+        playTrashBounce()
 
         val remainingCount = (itemsList.size - 1).coerceAtLeast(0)
         if (remainingCount > 0) {
@@ -187,14 +211,19 @@ fun PhotoViewerScreen(
             coroutineScope.launch {
                 pagerState.animateScrollToPage(nextPage)
             }
-        } else {
+        } else if (undoStack.isEmpty()) {
             onClose()
         }
     }
 
     fun triggerUndo() {
-        val record = lastTrashedRecord ?: return
-        lastTrashedRecord = null
+        if (undoStack.isEmpty()) return
+        val record = undoStack.removeAt(undoStack.lastIndex)
+        coroutineScope.launch {
+            undoIconSpin.snapTo(0f)
+            undoIconSpin.animateTo(-360f, tween(260))
+            undoIconSpin.snapTo(0f)
+        }
         val restoredIndex = LocalGalleryStore.restoreFromTrash(record)
         coroutineScope.launch {
             delay(16)
@@ -420,16 +449,11 @@ fun PhotoViewerScreen(
                     }
 
                     val heartComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.heart_burst))
-                    val deleteComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.delete))
-                    val undoComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.undo))
-
                     val heartAnimatable = rememberLottieAnimatable()
-                    val deleteAnimatable = rememberLottieAnimatable()
-                    val undoAnimatable = rememberLottieAnimatable()
 
-                    LaunchedEffect(currentMedia.id, currentMedia.isFavorite) {
+                    LaunchedEffect(currentMedia.id) {
                         if (currentMedia.isFavorite) {
-                            heartAnimatable.snapTo(heartComposition, progress = 1f)
+                            heartAnimatable.snapTo(heartComposition, progress = 0.5f)
                         } else {
                             heartAnimatable.snapTo(heartComposition, progress = 0f)
                         }
@@ -451,7 +475,9 @@ fun PhotoViewerScreen(
                                     if (nextFav && heartComposition != null) {
                                         heartAnimatable.animate(
                                             composition = heartComposition,
-                                            iterations = 1
+                                            iterations = 1,
+                                            speed = 2.2f,
+                                            clipSpec = LottieClipSpec.Progress(0f, 0.85f)
                                         )
                                     } else {
                                         heartAnimatable.snapTo(heartComposition, progress = 0f)
@@ -463,25 +489,28 @@ fun PhotoViewerScreen(
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
                             modifier = Modifier.size(56.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
                                 if ((currentMedia.isFavorite || heartAnimatable.isPlaying) && heartComposition != null) {
                                     LottieAnimation(
                                         composition = heartComposition,
                                         progress = { heartAnimatable.progress },
-                                        modifier = Modifier.size(44.dp)
+                                        modifier = Modifier.size(54.dp)
                                     )
                                 } else {
                                     Icon(
                                         imageVector = Icons.Default.FavoriteBorder,
                                         contentDescription = "Favorite",
                                         tint = Color.White,
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.size(26.dp)
                                     )
                                 }
                             }
                         }
 
-                        // Center: Prominent Glowing Pink Animated Trash Button
+                        // Center: Prominent Glowing Pink Trash Button with Custom Bounce + Shake Animation
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.size(82.dp)
@@ -522,73 +551,68 @@ fun PhotoViewerScreen(
                                         )
                                     )
                                     .clickable {
-                                        coroutineScope.launch {
-                                            if (deleteComposition != null) {
-                                                deleteAnimatable.animate(
-                                                    composition = deleteComposition,
-                                                    iterations = 1,
-                                                    speed = 1.5f
-                                                )
-                                                deleteAnimatable.snapTo(deleteComposition, progress = 0f)
-                                            }
-                                            triggerTrash(currentMedia)
-                                        }
+                                        triggerTrash(currentMedia)
                                     }
                             ) {
-                                if (deleteComposition != null) {
-                                    LottieAnimation(
-                                        composition = deleteComposition,
-                                        progress = { deleteAnimatable.progress },
-                                        modifier = Modifier.size(36.dp)
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Move to Trash",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = "Move to Trash",
+                                    tint = Color.White,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .graphicsLayer {
+                                            scaleX = deleteIconBounce.value
+                                            scaleY = deleteIconBounce.value
+                                            rotationZ = deleteIconShake.value
+                                        }
+                                )
                             }
                         }
 
-                        // Right: Animated Undo
-                        Surface(
-                            onClick = {
-                                coroutineScope.launch {
-                                    if (undoComposition != null) {
-                                        undoAnimatable.animate(
-                                            composition = undoComposition,
-                                            iterations = 1,
-                                            speed = 1.5f
-                                        )
-                                        undoAnimatable.snapTo(undoComposition, progress = 0f)
-                                    }
-                                    triggerUndo()
-                                }
-                            },
-                            shape = CircleShape,
-                            color = Color(0xFF1F1A29).copy(alpha = 0.88f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                            modifier = Modifier.size(56.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (undoComposition != null) {
-                                    LottieAnimation(
-                                        composition = undoComposition,
-                                        progress = { undoAnimatable.progress },
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .graphicsLayer {
-                                                alpha = if (lastTrashedRecord != null) 1f else 0.6f
-                                            }
-                                    )
-                                } else {
+                        // Right: Crisp Visible Instant Undo Button (up to 2 photos)
+                        val hasUndo = undoStack.isNotEmpty()
+                        Box(contentAlignment = Alignment.TopEnd) {
+                            Surface(
+                                onClick = { triggerUndo() },
+                                shape = CircleShape,
+                                color = Color(0xFF1F1A29).copy(alpha = 0.92f),
+                                border = BorderStroke(
+                                    width = if (hasUndo) 1.5.dp else 1.dp,
+                                    color = if (hasUndo) AccentPink.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.28f)
+                                ),
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.Undo,
                                         contentDescription = "Undo",
-                                        tint = if (lastTrashedRecord != null) Color.White else Color.White.copy(alpha = 0.6f),
-                                        modifier = Modifier.size(24.dp)
+                                        tint = if (hasUndo) Color.White else Color.White.copy(alpha = 0.78f),
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .graphicsLayer {
+                                                rotationZ = undoIconSpin.value
+                                            }
+                                    )
+                                }
+                            }
+
+                            if (hasUndo) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(AccentPink)
+                                        .border(1.dp, Color.White, CircleShape)
+                                ) {
+                                    Text(
+                                        text = undoStack.size.toString(),
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
@@ -867,10 +891,10 @@ private fun ZoomableSwipeToTrashPhoto(
                         if (dragDownAnim.value >= trashThresholdPx && !isTrashing) {
                             isTrashing = true
                             coroutineScope.launch {
-                                val targetExit = (containerSize.height.takeIf { it > 0 } ?: 1000).toFloat()
+                                val targetExit = (containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.58f
                                 dragDownAnim.animateTo(
                                     targetValue = targetExit,
-                                    animationSpec = tween(durationMillis = 180)
+                                    animationSpec = tween(durationMillis = 220)
                                 )
                                 onSwipeDownTrash()
                                 dragDownAnim.snapTo(0f)
@@ -892,16 +916,17 @@ private fun ZoomableSwipeToTrashPhoto(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Subtle Trash Indicator shown above the photo as user drags downward
+        // Real Trash Box Target at bottom-center when swiping down
         if (dragDownAnim.value > 8f) {
+            val lidTilt = if (pastThreshold) -26f else -8f * dragProgress
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 20.dp)
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp)
                     .graphicsLayer {
-                        alpha = (dragProgress * 1.2f).coerceIn(0f, 1f)
-                        val indicatorScale = 0.8f + (dragProgress * 0.3f)
+                        alpha = (dragProgress * 1.25f).coerceIn(0f, 1f)
+                        val indicatorScale = 0.82f + (dragProgress * 0.28f)
                         scaleX = indicatorScale
                         scaleY = indicatorScale
                     }
@@ -911,32 +936,42 @@ private fun ZoomableSwipeToTrashPhoto(
                     color = if (pastThreshold) AccentPink else Color(0xFF261F30),
                     border = BorderStroke(
                         1.5.dp,
-                        if (pastThreshold) Color.White.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.25f)
+                        if (pastThreshold) Color.White.copy(alpha = 0.85f) else AccentPink.copy(alpha = 0.45f)
                     ),
-                    modifier = Modifier.size(48.dp)
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.size(56.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Move to Trash",
+                            contentDescription = "Drop into Trash",
                             tint = Color.White,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier
+                                .size(28.dp)
+                                .graphicsLayer {
+                                    rotationZ = lidTilt
+                                }
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (pastThreshold) "Release to Trash" else "Swipe down to Trash",
-                    color = if (pastThreshold) AccentPink else Color.White.copy(alpha = 0.8f),
+                    text = if (pastThreshold) "Release to Trash" else "Drop into Trash",
+                    color = if (pastThreshold) AccentPink else Color.White.copy(alpha = 0.85f),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
 
-        // Main High-Resolution Photo inside exact-fit rounded card frame
-        val dragScale = 1f - (dragProgress * 0.22f)
-        val dragAlpha = 1f - (dragProgress * 0.35f)
+        // Main High-Resolution Photo inside exact-fit rounded card frame (shrinks into trash box as dragged down)
+        val dropProgress = if (isTrashing) {
+            (dragDownAnim.value / ((containerSize.height.takeIf { it > 0 } ?: 1000).toFloat() * 0.58f)).coerceIn(0f, 1f)
+        } else {
+            dragProgress * 0.45f
+        }
+        val dragScale = (1f - (dropProgress * 0.84f)).coerceIn(0.14f, 1f)
+        val dragAlpha = (1f - (dropProgress * 0.92f)).coerceIn(0f, 1f)
         val isZoomed = scaleAnim.value > 1.02f
 
         Box(
