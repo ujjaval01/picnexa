@@ -193,10 +193,17 @@ fun PicnexaNavHost(
                 }
 
                 composable(NavRoutes.CALENDAR) {
-                    CalendarScreen(onDayClick = { date ->
-                        val encodedDate = Uri.encode(date)
-                        navController.navigate("${NavRoutes.CALENDAR_DAY}/$encodedDate")
-                    })
+                    CalendarScreen(
+                        onBackClick = { navController.popBackStack() },
+                        onPhotoClick = { mediaId, _, _ ->
+                            val encodedId = Uri.encode(mediaId)
+                            navController.navigate("${NavRoutes.PHOTO_VIEWER}/$encodedId")
+                        },
+                        onDayClick = { date ->
+                            val encodedDate = Uri.encode(date)
+                            navController.navigate("${NavRoutes.CALENDAR_DAY}/$encodedDate")
+                        }
+                    )
                 }
 
                 composable(

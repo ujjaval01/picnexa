@@ -18,7 +18,8 @@ data class MediaItem(
     val isBlurry: Boolean = false,
     val tags: List<String> = emptyList(),
     val ocrText: String = "",
-    val retentionDaysLeft: Int = 30
+    val retentionDaysLeft: Int = 30,
+    val dateMillis: Long = System.currentTimeMillis()
 )
 
 data class AlbumItem(

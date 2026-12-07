@@ -120,7 +120,8 @@ object DeviceMediaFetcher {
                             groupDate = groupDate,
                             location = bucketName,
                             size = sizeMb,
-                            isVideo = false
+                            isVideo = false,
+                            dateMillis = dateMillis
                         )
                     )
                 }
@@ -193,7 +194,8 @@ object DeviceMediaFetcher {
                             location = bucketName,
                             size = sizeMb,
                             isVideo = true,
-                            duration = formattedDuration
+                            duration = formattedDuration,
+                            dateMillis = dateMillis
                         )
                     )
                 }
