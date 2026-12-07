@@ -2,6 +2,8 @@ package com.uv.picnexa.core.design
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -58,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +91,8 @@ import com.uv.picnexa.core.theme.brandSage
 import com.uv.picnexa.core.theme.isDarkTheme
 import com.uv.picnexa.data.media.AlbumItem
 import com.uv.picnexa.data.media.MediaItem
+import com.uv.picnexa.data.media.MediaStorageHelper
+import kotlinx.coroutines.launch
 
 /**
  * Full-screen Glassmorphic Aurora Mesh Background adapting to Light & Dark themes.
@@ -832,7 +837,19 @@ fun PicnexaSelectionActionBar(
 ) {
     val context = LocalContext.current
     val dark = isDarkTheme()
+    val coroutineScope = rememberCoroutineScope()
     var showInfoSheet by remember { mutableStateOf(false) }
+    var pendingDeleteItems by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+
+    val selectionTrashLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val items = pendingDeleteItems
+        pendingDeleteItems = emptyList()
+        if (MediaStorageHelper.isResultOk(result.resultCode) && items.isNotEmpty()) {
+            onDeleteSelected(items)
+        }
+    }
 
     val allFavorited = selectedItems.isNotEmpty() && selectedItems.all { it.isFavorite }
     val glassBg = if (dark) Color(0xE61A172A) else Color.White.copy(alpha = 0.88f)
@@ -911,7 +928,23 @@ fun PicnexaSelectionActionBar(
                 tint = Color(0xFFF05574),
                 bgColor = glassBg,
                 borderColor = Color(0xFFF05574).copy(alpha = 0.45f),
-                onClick = { onDeleteSelected(selectedItems) }
+                onClick = {
+                    val itemsSnapshot = selectedItems.toList()
+                    if (itemsSnapshot.isEmpty()) return@FloatingCircleActionButton
+                    coroutineScope.launch {
+                        pendingDeleteItems = itemsSnapshot
+                        val immediate = MediaStorageHelper.trashOrRestoreMedia(
+                            context = context,
+                            uris = itemsSnapshot.map { Uri.parse(it.url) },
+                            moveToTrash = true,
+                            intentSenderLauncher = selectionTrashLauncher
+                        )
+                        if (immediate) {
+                            pendingDeleteItems = emptyList()
+                            onDeleteSelected(itemsSnapshot)
+                        }
+                    }
+                }
             )
 
             FloatingCircleActionButton(

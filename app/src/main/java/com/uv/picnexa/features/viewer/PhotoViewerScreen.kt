@@ -2,6 +2,8 @@ package com.uv.picnexa.features.viewer
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -115,6 +117,7 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.uv.picnexa.R
 import com.uv.picnexa.data.media.LocalGalleryStore
 import com.uv.picnexa.data.media.MediaItem
+import com.uv.picnexa.data.media.MediaStorageHelper
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -243,7 +246,7 @@ fun PhotoViewerScreen(
         }
     }
 
-    fun triggerTrash(media: MediaItem) {
+    fun finalizeTrash(media: MediaItem) {
         val currentPageIdx = pagerState.currentPage
         val record = LocalGalleryStore.moveToTrash(media.id) ?: return
         if (undoStack.size >= 2) {
@@ -265,9 +268,8 @@ fun PhotoViewerScreen(
         }
     }
 
-    fun triggerUndo() {
-        if (undoStack.isEmpty()) return
-        val record = undoStack.removeAt(undoStack.lastIndex)
+    fun finalizeUndo(record: LocalGalleryStore.TrashedRecord) {
+        undoStack.remove(record)
         coroutineScope.launch {
             undoIconSpin.snapTo(0f)
             undoIconSpin.animateTo(-360f, tween(260))
@@ -278,6 +280,65 @@ fun PhotoViewerScreen(
             delay(16)
             val target = restoredIndex.coerceIn(0, (LocalGalleryStore.activeMedia.value.size - 1).coerceAtLeast(0))
             pagerState.animateScrollToPage(target)
+        }
+    }
+
+    var pendingTrashMedia by remember { mutableStateOf<MediaItem?>(null) }
+    var pendingUndoRecord by remember { mutableStateOf<LocalGalleryStore.TrashedRecord?>(null) }
+
+    val trashIntentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val media = pendingTrashMedia
+        pendingTrashMedia = null
+        if (MediaStorageHelper.isResultOk(result.resultCode) && media != null) {
+            finalizeTrash(media)
+        } else {
+            isMagneticThresholdReached = false
+        }
+    }
+
+    val undoIntentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val record = pendingUndoRecord
+        pendingUndoRecord = null
+        if (MediaStorageHelper.isResultOk(result.resultCode) && record != null) {
+            finalizeUndo(record)
+        }
+    }
+
+    fun triggerTrash(media: MediaItem) {
+        coroutineScope.launch {
+            pendingTrashMedia = media
+            val immediate = MediaStorageHelper.trashOrRestoreMedia(
+                context = context,
+                uris = listOf(Uri.parse(media.url)),
+                moveToTrash = true,
+                intentSenderLauncher = trashIntentLauncher
+            )
+            if (immediate) {
+                pendingTrashMedia = null
+                finalizeTrash(media)
+            }
+        }
+    }
+
+    fun triggerUndo() {
+        if (undoStack.isEmpty()) return
+        val record = undoStack.last()
+        coroutineScope.launch {
+            pendingUndoRecord = record
+            val immediate = MediaStorageHelper.trashOrRestoreMedia(
+                context = context,
+                uris = listOf(Uri.parse(record.item.url)),
+                moveToTrash = false,
+                intentSenderLauncher = undoIntentLauncher
+            )
+            if (immediate) {
+                pendingUndoRecord = null
+                finalizeUndo(record)
+            }
         }
     }
 

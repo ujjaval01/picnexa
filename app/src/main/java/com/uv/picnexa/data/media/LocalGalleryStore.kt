@@ -78,7 +78,10 @@ object LocalGalleryStore {
                 val trashedIds = _trashMedia.value.map { it.id }.toSet()
                 val active = source.filter { !it.isTrash && !it.isVault && it.id !in trashedIds }
                 _activeMedia.value = active
-                if (!initialized) {
+                if (hasPermission && initializedWithDeviceMedia) {
+                    val realTrashed = DeviceMediaFetcher.fetchTrashedDeviceMedia(appContext)
+                    _trashMedia.value = realTrashed
+                } else if (!initialized) {
                     _trashMedia.value = source.filter { it.isTrash || it.isDuplicate || it.isBlurry }
                 }
                 initialized = true

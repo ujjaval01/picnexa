@@ -1,10 +1,12 @@
 package com.uv.picnexa.data.media
 
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
@@ -203,6 +205,143 @@ object DeviceMediaFetcher {
         // Sort all media by timestamp (most recent first)
         timedMediaList.sortByDescending { it.first }
         return timedMediaList.map { it.second }
+    }
+
+    /**
+     * Fetches real trashed images & videos from Android MediaStore (Android 11+ / API 30+).
+     */
+    fun fetchTrashedDeviceMedia(context: Context): List<MediaItem> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !hasMediaPermission(context)) {
+            return emptyList()
+        }
+
+        val trashedList = mutableListOf<Pair<Long, MediaItem>>()
+        val queryArgs = Bundle().apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
+            putStringArray(
+                ContentResolver.QUERY_ARG_SORT_COLUMNS,
+                arrayOf(MediaStore.MediaColumns.DATE_MODIFIED)
+            )
+            putInt(
+                ContentResolver.QUERY_ARG_SORT_DIRECTION,
+                ContentResolver.QUERY_SORT_DIRECTION_DESCENDING
+            )
+        }
+
+        val imageProjection = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.DATE_MODIFIED,
+            MediaStore.Images.Media.SIZE,
+            MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.MediaColumns.DATE_EXPIRES
+        )
+
+        try {
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                imageProjection,
+                queryArgs,
+                null
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+                val modCol = cursor.getColumnIndex(MediaStore.Images.Media.DATE_MODIFIED)
+                val sizeCol = cursor.getColumnIndex(MediaStore.Images.Media.SIZE)
+                val bucketCol = cursor.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+                val expiresCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
+
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    val name = cursor.getString(nameCol) ?: "Photo"
+                    val modMillis = if (modCol != -1) cursor.getLong(modCol) * 1000L else System.currentTimeMillis()
+                    val sizeBytes = if (sizeCol != -1) cursor.getLong(sizeCol) else 0L
+                    val bucket = if (bucketCol != -1) cursor.getString(bucketCol) ?: "Trash" else "Trash"
+                    val expiresSec = if (expiresCol != -1) cursor.getLong(expiresCol) else 0L
+                    val daysLeft = if (expiresSec > 0) {
+                        ((expiresSec * 1000L - System.currentTimeMillis()) / 86_400_000L).toInt().coerceIn(1, 30)
+                    } else 30
+
+                    val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+                    trashedList.add(
+                        modMillis to MediaItem(
+                            id = uri.toString(),
+                            title = name,
+                            url = uri.toString(),
+                            date = "",
+                            groupDate = "Trash",
+                            location = bucket,
+                            size = String.format(Locale.getDefault(), "%.1f MB", sizeBytes / (1024.0 * 1024.0)),
+                            isVideo = false,
+                            isTrash = true,
+                            retentionDaysLeft = daysLeft
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        val videoProjection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DATE_MODIFIED,
+            MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.MediaColumns.DATE_EXPIRES
+        )
+
+        try {
+            context.contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                videoProjection,
+                queryArgs,
+                null
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val modCol = cursor.getColumnIndex(MediaStore.Video.Media.DATE_MODIFIED)
+                val durCol = cursor.getColumnIndex(MediaStore.Video.Media.DURATION)
+                val sizeCol = cursor.getColumnIndex(MediaStore.Video.Media.SIZE)
+                val bucketCol = cursor.getColumnIndex(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+                val expiresCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
+
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    val name = cursor.getString(nameCol) ?: "Video"
+                    val modMillis = if (modCol != -1) cursor.getLong(modCol) * 1000L else System.currentTimeMillis()
+                    val durMs = if (durCol != -1) cursor.getLong(durCol) else 0L
+                    val sizeBytes = if (sizeCol != -1) cursor.getLong(sizeCol) else 0L
+                    val bucket = if (bucketCol != -1) cursor.getString(bucketCol) ?: "Trash" else "Trash"
+                    val expiresSec = if (expiresCol != -1) cursor.getLong(expiresCol) else 0L
+                    val daysLeft = if (expiresSec > 0) {
+                        ((expiresSec * 1000L - System.currentTimeMillis()) / 86_400_000L).toInt().coerceIn(1, 30)
+                    } else 30
+
+                    val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                    trashedList.add(
+                        modMillis to MediaItem(
+                            id = uri.toString(),
+                            title = name,
+                            url = uri.toString(),
+                            date = "",
+                            groupDate = "Trash",
+                            location = bucket,
+                            size = String.format(Locale.getDefault(), "%.1f MB", sizeBytes / (1024.0 * 1024.0)),
+                            isVideo = true,
+                            duration = formatDuration(durMs),
+                            isTrash = true,
+                            retentionDaysLeft = daysLeft
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        trashedList.sortByDescending { it.first }
+        return trashedList.map { it.second }
     }
 
     fun fetchDeviceAlbums(context: Context): List<AlbumItem> {

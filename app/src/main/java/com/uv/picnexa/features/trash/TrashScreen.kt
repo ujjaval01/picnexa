@@ -1,5 +1,8 @@
 package com.uv.picnexa.features.trash
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -54,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +78,8 @@ import com.uv.picnexa.core.design.PicnexaEmptyState
 import com.uv.picnexa.core.theme.isDarkTheme
 import com.uv.picnexa.data.media.LocalGalleryStore
 import com.uv.picnexa.data.media.MediaItem
+import com.uv.picnexa.data.media.MediaStorageHelper
+import kotlinx.coroutines.launch
 
 private val TrashPurple = Color(0xFF9C7BFF)
 private val TrashPurpleDeep = Color(0xFF6B4FE0)
@@ -98,6 +104,73 @@ fun TrashScreen(
     val selectedIds = remember { mutableStateListOf<String>() }
     var showEmptyConfirmDialog by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    var pendingRestoreIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingDeleteIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val restoreIntentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val ids = pendingRestoreIds
+        pendingRestoreIds = emptySet()
+        if (MediaStorageHelper.isResultOk(result.resultCode) && ids.isNotEmpty()) {
+            LocalGalleryStore.restoreItemsFromTrash(ids)
+            selectedIds.removeAll(ids)
+            if (selectedIds.isEmpty()) isSelectionMode = false
+        }
+    }
+
+    val deleteIntentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val ids = pendingDeleteIds
+        pendingDeleteIds = emptySet()
+        if (MediaStorageHelper.isResultOk(result.resultCode) && ids.isNotEmpty()) {
+            LocalGalleryStore.deletePermanently(ids)
+            selectedIds.removeAll(ids)
+            if (selectedIds.isEmpty()) isSelectionMode = false
+        }
+    }
+
+    fun performRealRestore(targetIds: Set<String>) {
+        if (targetIds.isEmpty()) return
+        val uris = trashItems.filter { it.id in targetIds }.map { Uri.parse(it.url) }
+        coroutineScope.launch {
+            pendingRestoreIds = targetIds
+            val immediate = MediaStorageHelper.trashOrRestoreMedia(
+                context = context,
+                uris = uris,
+                moveToTrash = false,
+                intentSenderLauncher = restoreIntentLauncher
+            )
+            if (immediate) {
+                pendingRestoreIds = emptySet()
+                LocalGalleryStore.restoreItemsFromTrash(targetIds)
+                selectedIds.removeAll(targetIds)
+                if (selectedIds.isEmpty()) isSelectionMode = false
+            }
+        }
+    }
+
+    fun performRealPermanentDelete(targetIds: Set<String>) {
+        if (targetIds.isEmpty()) return
+        val uris = trashItems.filter { it.id in targetIds }.map { Uri.parse(it.url) }
+        coroutineScope.launch {
+            pendingDeleteIds = targetIds
+            val immediate = MediaStorageHelper.permanentlyDeleteMedia(
+                context = context,
+                uris = uris,
+                intentSenderLauncher = deleteIntentLauncher
+            )
+            if (immediate) {
+                pendingDeleteIds = emptySet()
+                LocalGalleryStore.deletePermanently(targetIds)
+                selectedIds.removeAll(targetIds)
+                if (selectedIds.isEmpty()) isSelectionMode = false
+            }
+        }
+    }
 
     val bgColor = if (dark) Color(0xFF0A0910) else Color(0xFFF7F5FB)
     val cardBg = if (dark) Color(0xFF171622).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.68f)
@@ -164,9 +237,7 @@ fun TrashScreen(
                             text = { Text("Restore All") },
                             onClick = {
                                 showMoreMenu = false
-                                LocalGalleryStore.restoreAllFromTrash()
-                                selectedIds.clear()
-                                isSelectionMode = false
+                                performRealRestore(trashItems.map { it.id }.toSet())
                             },
                             enabled = trashItems.isNotEmpty()
                         )
@@ -425,13 +496,12 @@ fun TrashScreen(
                 ) {
                     Surface(
                         onClick = {
-                            if (selectedIds.isNotEmpty()) {
-                                LocalGalleryStore.restoreItemsFromTrash(selectedIds.toSet())
-                                selectedIds.clear()
-                                isSelectionMode = false
+                            val targetIds = if (selectedIds.isNotEmpty()) {
+                                selectedIds.toSet()
                             } else {
-                                LocalGalleryStore.restoreAllFromTrash()
+                                trashItems.map { it.id }.toSet()
                             }
+                            performRealRestore(targetIds)
                         },
                         shape = RoundedCornerShape(14.dp),
                         color = if (dark) Color(0xFF1F1E2C) else Color(0xFFE9E7F2),
@@ -554,14 +624,13 @@ fun TrashScreen(
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            if (selectedIds.isNotEmpty()) {
-                                LocalGalleryStore.deletePermanently(selectedIds.toSet())
-                                selectedIds.clear()
-                                isSelectionMode = false
+                            val targetIds = if (selectedIds.isNotEmpty()) {
+                                selectedIds.toSet()
                             } else {
-                                LocalGalleryStore.emptyTrash()
+                                trashItems.map { it.id }.toSet()
                             }
                             showEmptyConfirmDialog = false
+                            performRealPermanentDelete(targetIds)
                         }
                     ) {
                         Text("Delete Permanently", color = TrashCoralEnd, fontWeight = FontWeight.Bold)
