@@ -12,13 +12,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
-import com.uv.picnexa.MainActivity
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -41,12 +35,8 @@ object MediaStorageHelper {
         return manageMedia || manageAllFiles
     }
 
-    private val redirectScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var redirectWatcherJob: Job? = null
-
     fun openInstantDeletePermissionSettings(context: Context) {
-        val appContext = context.applicationContext
-        val packageUri = Uri.parse("package:${appContext.packageName}")
+        val packageUri = Uri.parse("package:${context.packageName}")
         val intent = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
                 Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, packageUri)
@@ -61,37 +51,13 @@ object MediaStorageHelper {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
-            appContext.startActivity(intent)
+            context.startActivity(intent)
         } catch (_: Exception) {
-            appContext.startActivity(
+            context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             )
-        }
-
-        // Automatically bring Picnexa back to the foreground the moment the user toggles Allow
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasSilentManageMediaAccess(appContext)) {
-            redirectWatcherJob?.cancel()
-            redirectWatcherJob = redirectScope.launch {
-                val maxAttempts = 240 // up to 60 seconds
-                repeat(maxAttempts) {
-                    delay(250)
-                    if (hasSilentManageMediaAccess(appContext)) {
-                        withContext(Dispatchers.Main) {
-                            val returnIntent = Intent(appContext, MainActivity::class.java).apply {
-                                addFlags(
-                                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                )
-                            }
-                            appContext.startActivity(returnIntent)
-                        }
-                        return@launch
-                    }
-                }
-            }
         }
     }
 
