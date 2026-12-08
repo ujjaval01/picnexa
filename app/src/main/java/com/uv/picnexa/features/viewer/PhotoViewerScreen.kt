@@ -116,6 +116,7 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.rememberLottieAnimatable
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.uv.picnexa.R
+import com.uv.picnexa.core.theme.isDarkTheme
 import com.uv.picnexa.data.media.LocalGalleryStore
 import com.uv.picnexa.data.media.MediaItem
 import com.uv.picnexa.data.media.MediaStorageHelper
@@ -125,10 +126,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val ViewerBgDark = Color(0xFF07050A)
 private val AccentPink = Color(0xFFFF4D8D)
 private val AccentMagenta = Color(0xFFC2388C)
-private val AccentViolet = Color(0xFF8C3BFF)
+private val AccentViolet = Color(0xFFD5B56E)
 
 private data class ActiveTrashFlightState(
     val media: MediaItem,
@@ -359,21 +359,28 @@ fun PhotoViewerScreen(
         }
     }
 
+    val isDark = isDarkTheme()
+    val bgColor = MaterialTheme.colorScheme.background
+    val contentColor = MaterialTheme.colorScheme.onBackground
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ViewerBgDark)
+            .background(bgColor)
             .onGloballyPositioned { coords ->
                 rootTopLeftInRoot = coords.boundsInRoot().topLeft
             }
     ) {
-        // Ambient Purple / Magenta Glow Background
+        // Ambient Glow Background
+        val topGlowColor = if (isDark) AccentViolet.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+        val bottomGlowColor = if (isDark) AccentViolet.copy(alpha = 0.18f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Top-right soft violet glow
+            // Top-right soft glow
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        AccentViolet.copy(alpha = 0.22f),
+                        topGlowColor,
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.95f, size.height * 0.14f),
@@ -383,11 +390,11 @@ fun PhotoViewerScreen(
                 radius = size.width * 0.65f
             )
 
-            // Bottom-right subtle violet ambient glow
+            // Bottom-right subtle ambient glow
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        AccentViolet.copy(alpha = 0.18f),
+                        bottomGlowColor,
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.85f, size.height * 0.96f),
@@ -416,7 +423,7 @@ fun PhotoViewerScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color.White
+                        tint = contentColor
                     )
                 }
 
@@ -427,7 +434,7 @@ fun PhotoViewerScreen(
                     ) {
                         Text(
                             text = "${currentIndex + 1} of ${itemsList.size}",
-                            color = Color.White,
+                            color = contentColor,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
@@ -435,7 +442,7 @@ fun PhotoViewerScreen(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = currentMedia.groupDate,
-                            color = Color.White.copy(alpha = 0.6f),
+                            color = contentColor.copy(alpha = 0.6f),
                             fontSize = 12.sp,
                             textAlign = TextAlign.Center
                         )
@@ -450,7 +457,7 @@ fun PhotoViewerScreen(
                     Icon(
                         imageVector = Icons.Outlined.Info,
                         contentDescription = "Info",
-                        tint = Color.White,
+                        tint = contentColor,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -477,13 +484,13 @@ fun PhotoViewerScreen(
                         Icon(
                             imageVector = Icons.Outlined.Delete,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.45f),
+                            tint = contentColor.copy(alpha = 0.45f),
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "Moved to Trash",
-                            color = Color.White.copy(alpha = 0.75f),
+                            color = contentColor.copy(alpha = 0.75f),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -551,8 +558,8 @@ fun PhotoViewerScreen(
                                 }
                             },
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF1F1E2C),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -565,13 +572,13 @@ fun PhotoViewerScreen(
                                 Icon(
                                     imageVector = Icons.Default.Restore,
                                     contentDescription = "Restore",
-                                    tint = Color.White,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Restore",
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -685,11 +692,9 @@ fun PhotoViewerScreen(
                     }
 
                     val heartComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.heart_burst))
-                    val deleteComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.delete))
                     val undoComposition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.undo))
 
                     val heartAnimatable = rememberLottieAnimatable()
-                    val deleteAnimatable = rememberLottieAnimatable()
                     val undoAnimatable = rememberLottieAnimatable()
 
                     LaunchedEffect(currentMedia.id) {
@@ -726,8 +731,8 @@ fun PhotoViewerScreen(
                                 }
                             },
                             shape = CircleShape,
-                            color = Color(0xFF1F1A29).copy(alpha = 0.88f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.size(56.dp)
                         ) {
                             Box(
@@ -744,7 +749,7 @@ fun PhotoViewerScreen(
                                     Icon(
                                         imageVector = Icons.Default.FavoriteBorder,
                                         contentDescription = "Favorite",
-                                        tint = Color.White,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
@@ -839,43 +844,30 @@ fun PhotoViewerScreen(
                                     )
                                     .clickable {
                                         coroutineScope.launch {
-                                            if (deleteComposition != null) {
-                                                deleteAnimatable.animate(
-                                                    composition = deleteComposition,
-                                                    iterations = 1,
-                                                    speed = 1.8f
+                                            deleteIconBounce.snapTo(1.28f)
+                                            deleteIconBounce.animateTo(
+                                                1f,
+                                                spring(
+                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                    stiffness = Spring.StiffnessMedium
                                                 )
-                                            }
+                                            )
                                         }
                                         deleteTriggerNonce++
                                     }
                             ) {
-                                if (deleteComposition != null) {
-                                    LottieAnimation(
-                                        composition = deleteComposition,
-                                        progress = { if (deleteAnimatable.isPlaying) deleteAnimatable.progress else 1f },
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .graphicsLayer {
-                                                scaleX = deleteIconBounce.value
-                                                scaleY = deleteIconBounce.value
-                                                rotationZ = deleteIconShake.value
-                                            }
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Move to Trash",
-                                        tint = Color.White,
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .graphicsLayer {
-                                                scaleX = deleteIconBounce.value
-                                                scaleY = deleteIconBounce.value
-                                                rotationZ = deleteIconShake.value
-                                            }
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = "Move to Trash",
+                                    tint = Color.White,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .graphicsLayer {
+                                            scaleX = deleteIconBounce.value
+                                            scaleY = deleteIconBounce.value
+                                            rotationZ = deleteIconShake.value
+                                        }
+                                )
                             }
                         }
 
@@ -896,10 +888,10 @@ fun PhotoViewerScreen(
                                     triggerUndo()
                                 },
                                 shape = CircleShape,
-                                color = Color(0xFF1F1A29).copy(alpha = 0.92f),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
                                 border = BorderStroke(
                                     width = if (hasUndo) 1.5.dp else 1.dp,
-                                    color = if (hasUndo) AccentPink.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.28f)
+                                    color = if (hasUndo) AccentPink.copy(alpha = 0.75f) else MaterialTheme.colorScheme.outlineVariant
                                 ),
                                 modifier = Modifier.size(56.dp)
                             ) {
@@ -917,7 +909,7 @@ fun PhotoViewerScreen(
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.Undo,
                                             contentDescription = "Undo",
-                                            tint = if (hasUndo) Color.White else Color.White.copy(alpha = 0.78f),
+                                            tint = if (hasUndo) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                                             modifier = Modifier
                                                 .size(28.dp)
                                                 .graphicsLayer {
@@ -1050,7 +1042,7 @@ fun PhotoViewerScreen(
                             .clip(RoundedCornerShape(18.dp))
                             .border(
                                 width = 1.5.dp,
-                                color = Color.White.copy(alpha = 0.42f),
+                                color = MaterialTheme.colorScheme.outlineVariant,
                                 shape = RoundedCornerShape(18.dp)
                             ),
                         contentAlignment = Alignment.Center
@@ -1072,8 +1064,8 @@ fun PhotoViewerScreen(
             ModalBottomSheet(
                 onDismissRequest = { showInfoSheet = false },
                 sheetState = sheetState,
-                containerColor = Color(0xFF16121D),
-                contentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
             ) {
                 Column(
                     modifier = Modifier
@@ -1088,7 +1080,7 @@ fun PhotoViewerScreen(
                         fontWeight = FontWeight.Bold,
                         color = AccentPink
                     )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     DetailRow("Name", currentMedia.title)
                     DetailRow("Date", "${currentMedia.groupDate} • ${currentMedia.date}")
                     DetailRow("Location", currentMedia.location)
@@ -1113,7 +1105,7 @@ fun PhotoViewerScreen(
                             context.startActivity(Intent.createChooser(shareIntent, "Share photo"))
                         },
                         border = BorderStroke(1.dp, AccentPink.copy(alpha = 0.5f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(
@@ -1135,14 +1127,14 @@ private fun GlassCircleActionButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    tint: Color = Color.White,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
     iconScale: Float = 1f
 ) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = Color(0xFF1F1A29).copy(alpha = 0.88f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.size(56.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -1471,7 +1463,7 @@ private fun ZoomableSwipeToTrashPhoto(
                     if (!isZoomed) {
                         Modifier.border(
                             width = 1.5.dp,
-                            color = Color.White.copy(alpha = 0.34f),
+                            color = MaterialTheme.colorScheme.outlineVariant,
                             shape = RoundedCornerShape(18.dp)
                         )
                     } else {
@@ -1516,13 +1508,13 @@ private fun DetailRow(label: String, value: String) {
     ) {
         Text(
             text = label,
-            color = Color.White.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.width(96.dp)
         )
         Text(
             text = value,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.End,
