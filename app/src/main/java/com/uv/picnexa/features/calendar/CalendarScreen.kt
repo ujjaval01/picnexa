@@ -74,7 +74,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-private val CalPurple = Color(0xFF7B4DFF)
+private val CalPurple = Color(0xFFD5B56E)
 private val CalAmber = Color(0xFFE6A119)
 
 private data class DayCell(
@@ -604,7 +604,7 @@ private fun CalendarDayCell(
                 when {
                     isSelected && firstItem == null -> Modifier.background(
                         Brush.linearGradient(
-                            colors = listOf(Color(0xFF4F8CFF), CalPurple)
+                            colors = listOf(Color(0xFFD5B56E), Color(0xFFD5851F))
                         )
                     )
                     !isCurrentMonth -> Modifier
@@ -616,7 +616,7 @@ private fun CalendarDayCell(
                     Modifier.border(
                         width = 2.5.dp,
                         brush = Brush.linearGradient(
-                            colors = listOf(Color(0xFF3D7BFF), CalPurple)
+                            colors = listOf(Color(0xFFD5B56E), Color(0xFFD5851F))
                         ),
                         shape = CircleShape
                     )
