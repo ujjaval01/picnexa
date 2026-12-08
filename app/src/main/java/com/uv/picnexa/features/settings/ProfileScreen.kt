@@ -3,6 +3,7 @@ package com.uv.picnexa.features.settings
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -92,7 +94,7 @@ import com.uv.picnexa.data.media.MediaStorageHelper
 import java.io.File
 import java.io.FileOutputStream
 
-private val SettingsPurple = Color(0xFF8C5CFF)
+private val SettingsPurple = Color(0xFFD5B56E)
 private val SettingsBlue = Color(0xFF4CA6FF)
 private val SettingsRed = Color(0xFFF05574)
 private val SettingsAmber = Color(0xFFF5A623)
@@ -102,6 +104,7 @@ private val SettingsIndigo = Color(0xFF696EFF)
 private const val PREFS_NAME = "picnexa_user_settings"
 private const val KEY_USER_NAME = "user_name"
 private const val KEY_AVATAR_PATH = "avatar_path"
+private const val PRIVACY_POLICY_URL = "https://pic-nexa.vercel.app/"
 
 private fun getUserName(context: Context): String {
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -124,7 +127,6 @@ private fun saveAvatarPath(context: Context, path: String) {
 }
 
 private enum class InfoSheetType(val title: String) {
-    PRIVACY_POLICY("Privacy Policy"),
     TERMS("Terms and Conditions"),
     ABOUT("About Picnexa")
 }
@@ -144,6 +146,7 @@ fun ProfileScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val dark = isDarkTheme()
     val scrollState = rememberScrollState()
 
@@ -646,7 +649,13 @@ fun ProfileScreen(
                 cardBorder = cardBorder,
                 textPrimary = textPrimary,
                 textSecondary = textSecondary,
-                onClick = { activeInfoSheet = InfoSheetType.PRIVACY_POLICY }
+                onClick = {
+                    runCatching {
+                        uriHandler.openUri(PRIVACY_POLICY_URL)
+                    }.onFailure {
+                        Toast.makeText(context, "Unable to open link", Toast.LENGTH_SHORT).show()
+                    }
+                }
             )
 
             SettingsActionCard(
@@ -764,27 +773,6 @@ fun ProfileScreen(
                     )
                     HorizontalDivider(color = dividerColor)
                     when (sheetType) {
-                        InfoSheetType.PRIVACY_POLICY -> {
-                            InfoParagraph(
-                                heading = "100% On-Device & Offline",
-                                body = "Picnexa processes and displays your photos, videos, favorites, profile avatar, and Trash items strictly on your local device. No media or personal metadata is ever uploaded to external servers.",
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary
-                            )
-                            InfoParagraph(
-                                heading = "No Tracking or Accounts",
-                                body = "Picnexa does not require sign-in, does not collect analytics, and does not share your library with third parties.",
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary
-                            )
-                            InfoParagraph(
-                                heading = "Permissions",
-                                body = "Media storage permission is used solely to read and organize photos and videos stored on your device.",
-                                textPrimary = textPrimary,
-                                textSecondary = textSecondary
-                            )
-                        }
-
                         InfoSheetType.TERMS -> {
                             InfoParagraph(
                                 heading = "Personal Use License",
