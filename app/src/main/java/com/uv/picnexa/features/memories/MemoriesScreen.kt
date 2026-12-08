@@ -200,7 +200,7 @@ fun MemoriesScreen(
                         Surface(
                             onClick = { selectedYearFilter = year },
                             shape = CircleShape,
-                            color = if (isSelected) Color(0xFF5E42D0) else Color(0xFFF0ECF9),
+                            color = if (isSelected) Color(0xFFD5B56E) else Color(0xFFF0ECF9),
                             modifier = Modifier.height(38.dp)
                         ) {
                             Box(
@@ -336,7 +336,7 @@ fun MemoriesScreen(
                                     .padding(horizontal = 3.dp)
                                     .size(if (isSelected) 8.dp else 6.dp)
                                     .background(
-                                        color = if (isSelected) Color(0xFF5E42D0) else Color.LightGray.copy(alpha = 0.6f),
+                                        color = if (isSelected) Color(0xFFD5B56E) else Color.LightGray.copy(alpha = 0.6f),
                                         shape = CircleShape
                                     )
                             )
@@ -418,7 +418,7 @@ fun MemoriesScreen(
                             TextButton(onClick = { }) {
                                 Text(
                                     text = "See All",
-                                    color = Color(0xFF5E42D0),
+                                    color = Color(0xFFD5B56E),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
@@ -435,7 +435,7 @@ fun MemoriesScreen(
                                 label = "Create Album",
                                 icon = Icons.Default.Image,
                                 containerColor = Color(0xFFEDE7F6),
-                                iconColor = Color(0xFF5E42D0),
+                                iconColor = Color(0xFFD5B56E),
                                 onClick = { showCreateAlbumDialog = true }
                             )
 
@@ -495,7 +495,7 @@ fun MemoriesScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showCreateAlbumDialog = false }) {
-                        Text("Create", color = Color(0xFF5E42D0), fontWeight = FontWeight.Bold)
+                        Text("Create", color = Color(0xFFD5B56E), fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
@@ -525,7 +525,7 @@ fun MemoriesScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showLockDialog = false }) {
-                        Text("Lock & Secure", color = Color(0xFF5E42D0), fontWeight = FontWeight.Bold)
+                        Text("Lock & Secure", color = Color(0xFFD5B56E), fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
@@ -543,7 +543,7 @@ fun MemoriesScreen(
                 text = { Text("Generate a shareable video story of your memory highlights to send to friends and family.") },
                 confirmButton = {
                     TextButton(onClick = { showShareDialog = false }) {
-                        Text("Share Story", color = Color(0xFF5E42D0), fontWeight = FontWeight.Bold)
+                        Text("Share Story", color = Color(0xFFD5B56E), fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
