@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy - Picnexa Gallery</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-light: #FAF8F3;
+            --card-bg: #FFFFFF;
+            --card-border: #E6E0D4;
+            --primary-gold: #B89A52;
+            --primary-gold-dark: #9E813E;
+            --primary-amber: #D5851F;
+            --accent-emerald: #10B981;
+            --accent-blue: #2563EB;
+            --text-primary: #21201C;
+            --text-secondary: #5C584E;
+            --text-muted: #8C8678;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-light);
+            color: var(--text-primary);
+            line-height: 1.65;
+            padding: 0;
+            margin: 0;
+            min-height: 100vh;
+            background-image:
+                radial-gradient(circle at 50% 0%, rgba(213, 181, 110, 0.12) 0%, transparent 60%),
+                radial-gradient(circle at 85% 30%, rgba(213, 133, 31, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 15% 70%, rgba(16, 185, 129, 0.05) 0%, transparent 50%);
+            background-attachment: fixed;
+            scroll-behavior: smooth;
+        }
+
+        /* Top Sticky Glass Navigation */
+        .navbar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(250, 248, 243, 0.92);
+            backdrop-filter: blur(18px);
+            border-bottom: 1px solid var(--card-border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 800;
+            font-size: 18px;
+            letter-spacing: -0.3px;
+            color: var(--text-primary);
+        }
+
+        .nav-logo {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--primary-gold), var(--primary-amber));
+            border-radius: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(184, 154, 82, 0.25);
+        }
+
+        .nav-logo svg {
+            width: 18px;
+            height: 18px;
+            fill: #FFFFFF;
+        }
+
+        .nav-subtitle {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            background: rgba(184, 154, 82, 0.1);
+            padding: 4px 10px;
+            border-radius: 100px;
+            border: 1px solid rgba(184, 154, 82, 0.2);
+        }
+
+        .container {
+            max-width: 920px;
+            margin: 0 auto;
+            padding: 28px 20px 80px 20px;
+        }
+
+        /* Hero Header */
+        .hero {
+            text-align: center;
+            padding: 40px 24px 32px 24px;
+            background: #FFFFFF;
+            border: 1px solid var(--card-border);
+            border-radius: 28px;
+            margin-bottom: 24px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.04), inset 0 1px 0 #FFFFFF;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 320px;
+            height: 320px;
+            background: radial-gradient(circle, rgba(213, 181, 110, 0.15) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .hero h1 {
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .hero p {
+            font-size: 15px;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto 20px auto;
+        }
+
+        .badges-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            background: rgba(184, 154, 82, 0.1);
+            border: 1px solid rgba(184, 154, 82, 0.28);
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--primary-gold-dark);
+        }
+
+        .badge.emerald {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.28);
+            color: #059669;
+        }
+
+        .badge.blue {
+            background: rgba(37, 99, 235, 0.08);
+            border-color: rgba(37, 99, 235, 0.22);
+            color: var(--accent-blue);
+        }
+
+        /* TOC Quick Anchor Bar */
+        .toc-bar {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+            margin-bottom: 24px;
+            scrollbar-width: none;
+        }
+
+        .toc-bar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .toc-pill {
+            white-space: nowrap;
+            background: #FFFFFF;
+            border: 1px solid var(--card-border);
+            color: var(--text-secondary);
+            padding: 8px 16px;
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+        }
+
+        .toc-pill:hover {
+            background: rgba(184, 154, 82, 0.12);
+            border-color: var(--primary-gold);
+            color: var(--primary-gold-dark);
+        }
+
+        /* Content Sections */
+        .section-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 22px;
+            padding: 28px 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+            transition: border-color 0.3s ease, box-shadow 0.2s ease;
+        }
+
+        .section-card:hover {
+            border-color: rgba(184, 154, 82, 0.45);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin-bottom: 16px;
+        }
+
+        .icon-box {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background: rgba(184, 154, 82, 0.12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary-gold-dark);
+            flex-shrink: 0;
+        }
+
+        .icon-box svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        p, li {
+            font-size: 14.5px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+            margin-bottom: 16px;
+        }
+
+        li {
+            position: relative;
+            padding-left: 24px;
+            margin-bottom: 10px;
+        }
+
+        li::before {
+            content: '✓';
+            position: absolute;
+            left: 0;
+            top: 0;
+            color: var(--accent-emerald);
+            font-weight: bold;
+        }
+
+        /* Google Play Data Safety Matrix Table */
+        .matrix-table-wrapper {
+            overflow-x: auto;
+            margin: 16px 0;
+            border-radius: 14px;
+            border: 1px solid var(--card-border);
+        }
+
+        .matrix-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+            text-align: left;
+        }
+
+        .matrix-table th {
+            background: rgba(184, 154, 82, 0.08);
+            color: var(--text-primary);
+            padding: 12px 16px;
+            font-weight: 700;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .matrix-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+            color: var(--text-secondary);
+        }
+
+        .matrix-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .tag-no {
+            display: inline-block;
+            background: rgba(16, 185, 129, 0.12);
+            color: #059669;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .highlight-box {
+            background: rgba(16, 185, 129, 0.06);
+            border: 1px solid rgba(16, 185, 129, 0.22);
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin-top: 16px;
+            font-size: 14px;
+            color: #065F46;
+        }
+
+        .highlight-box strong {
+            color: #047857;
+        }
+
+        .highlight-box.gold-alert {
+            background: rgba(184, 154, 82, 0.08);
+            border-color: rgba(184, 154, 82, 0.25);
+            color: #5C4A21;
+        }
+
+        .highlight-box.gold-alert strong {
+            color: var(--primary-gold-dark);
+        }
+
+        .footer {
+            text-align: center;
+            padding-top: 36px;
+            border-top: 1px solid var(--card-border);
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .footer a {
+            color: var(--primary-gold-dark);
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 600px) {
+            .navbar {
+                padding: 12px 16px;
+            }
+            .container {
+                padding: 16px 14px 60px 14px;
+            }
+            .hero h1 {
+                font-size: 26px;
+            }
+            .section-card {
+                padding: 20px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Top Sticky Bar -->
+<div class="navbar">
+    <div class="nav-brand">
+        <div class="nav-logo">
+            <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+        </div>
+        Picnexa Gallery
+    </div>
+    <div class="nav-subtitle">
+        Privacy Policy
+    </div>
+</div>
+
+<div class="container">
+    <!-- Hero Header -->
+    <div class="hero">
+        <h1>Picnexa Gallery Privacy Policy</h1>
+        <p>100% On-Device • Zero Cloud Telemetry • AES-256 Vault Protection</p>
+
+        <div class="badges-row">
+            <span class="badge emerald">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                100% Offline & Local
+            </span>
+            <span class="badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+                AES-256-GCM Keystore
+            </span>
+            <span class="badge blue">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7V7z"/></svg>
+                Effective: Dec 2026 • v1.0.0
+            </span>
+        </div>
+    </div>
+
+    <!-- TOC Quick Anchor Bar -->
+    <div class="toc-bar">
+        <a href="#philosophy" class="toc-pill">1. Philosophy</a>
+        <a href="#datasafety" class="toc-pill">2. Data Safety Matrix</a>
+        <a href="#permissions" class="toc-pill">3. Permissions</a>
+        <a href="#vault" class="toc-pill">4. Encryption</a>
+        <a href="#gdpr" class="toc-pill">5. GDPR & CCPA</a>
+        <a href="#retention" class="toc-pill">6. Retention & Removal</a>
+        <a href="#contact" class="toc-pill">7. Support Contact</a>
+    </div>
+
+    <!-- 1. Executive Summary -->
+    <div class="section-card" id="philosophy">
+        <div class="section-title">
+            <div class="icon-box">
+                <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+            </div>
+            1. Core Privacy Philosophy & Zero-Telemetry Guarantee
+        </div>
+        <p><strong>Picnexa Gallery</strong> is engineered from the ground up under a zero-trust, privacy-first paradigm. Your photos, videos, albums, metadata, Private Vault items, custom settings, and Trash items remain strictly on your physical Android device.</p>
+        <ul>
+            <li><strong>No Remote Cloud Servers:</strong> We do not operate remote databases, servers, or API endpoints for storing, analyzing, or transferring your media.</li>
+            <li><strong>No User Registration or Account:</strong> You are never asked to register, sign in, provide an email address, or link phone numbers.</li>
+            <li><strong>Zero Tracking, Telemetry & Ads:</strong> Picnexa contains zero advertising SDKs (AdMob/Meta), zero analytics (Firebase Analytics/Mixpanel), and zero crash reporting telemetry.</li>
+        </ul>
+        <div class="highlight-box">
+            <strong>Absolute Ownership Guarantee:</strong> You retain 100% legal ownership, confidentiality, and exclusive physical custody over all photos, videos, and personal files on your device.
+        </div>
+    </div>
+
+    <!-- 2. Google Play Data Safety Matrix -->
+    <div class="section-card" id="datasafety">
+        <div class="section-title">
+            <div class="icon-box">
+                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+            </div>
+            2. Google Play Data Safety Declaration Matrix
+        </div>
+        <p>In accordance with Google Play Developer Policy and global app store disclosures, here is the official compliance breakdown:</p>
+
+        <div class="matrix-table-wrapper">
+            <table class="matrix-table">
+                <thead>
+                    <tr>
+                        <th>Data Type</th>
+                        <th>Collected?</th>
+                        <th>Shared?</th>
+                        <th>Storage Location</th>
+                        <th>Security Standard</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Photos & Videos</strong></td>
+                        <td><span class="tag-no">NO</span></td>
+                        <td><span class="tag-no">NO</span></td>
+                        <td>On-Device Only</td>
+                        <td>AES-256-GCM / Scoped Storage</td>
+                    </tr>
+                    <tr>
+                        <td><strong>EXIF Location Data</strong></td>
+                        <td><span class="tag-no">NO</span></td>
+                        <td><span class="tag-no">NO</span></td>
+                        <td>On-Device Only</td>
+                        <td>Android MediaStore Read-Only</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Biometrics & PIN</strong></td>
+                        <td><span class="tag-no">NO</span></td>
+                        <td><span class="tag-no">NO</span></td>
+                        <td>Android KeyStore / TEE</td>
+                        <td>Hardware-backed Security</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Device Identifiers</strong></td>
+                        <td><span class="tag-no">NO</span></td>
+                        <td><span class="tag-no">NO</span></td>
+                        <td>None / Unread</td>
+                        <td>Zero Collection</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 3. Device Permissions Used -->
+    <div class="section-card" id="permissions">
+        <div class="section-title">
+            <div class="icon-box">
+                <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+            </div>
+            3. Android Runtime Permissions & Purpose
+        </div>
+        <p>Picnexa requests minimal runtime permissions necessary to render and manage your gallery locally:</p>
+        <ul>
+            <li><strong>READ_MEDIA_IMAGES & READ_MEDIA_VIDEO (Android 13+):</strong> Allows Picnexa to index and display local media in grid, album, and timeline views.</li>
+            <li><strong>ACCESS_MEDIA_LOCATION:</strong> Used strictly to read photo EXIF geotags for local map and calendar grouping features. Location coordinates never leave your device.</li>
+            <li><strong>MANAGE_MEDIA / Scoped Storage:</strong> Enables direct, seamless photo trash and restoration operations without redundant system prompts.</li>
+            <li><strong>USE_BIOMETRIC:</strong> Enables hardware-authenticated fingerprint or face unlock for accessing your Private Vault via Android BiometricPrompt APIs.</li>
+            <li><strong>CAMERA (Optional):</strong> Required only if you elect to capture a local profile picture inside Profile Settings.</li>
+        </ul>
+    </div>
+
+    <!-- 4. Private Vault Encryption Architecture -->
+    <div class="section-card" id="vault">
+        <div class="section-title">
+            <div class="icon-box">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+            </div>
+            4. Cryptographic Security Architecture (Private Vault)
+        </div>
+        <p>When media is imported into Picnexa's <strong>Private Vault</strong>, enterprise security controls are applied:</p>
+        <ul>
+            <li><strong>Cipher Standard:</strong> <code>AES-256-GCM</code> (Galois/Counter Mode) authenticated encryption, providing both confidentiality and integrity verification.</li>
+            <li><strong>Master Key Storage:</strong> Key derivation uses PBKDF2 with HMAC-SHA256 (10,000+ iterations) and random 128-bit salt, anchored in the Android <code>AndroidKeyStore</code> system.</li>
+            <li><strong>Isolated Storage:</strong> Vault files are renamed with cryptographically generated UUIDs and hidden inside app-private internal storage, preventing external gallery scanners or third-party apps from indexing them.</li>
+        </ul>
+        <div class="highlight-box gold-alert">
+            <strong>Security Note:</strong> Because encryption keys are stored locally on your device hardware, Picnexa staff cannot reset or recover lost Master Recovery Keys or PINs.
+        </div>
+    </div>
+
+    <!-- 5. GDPR & CCPA Compliance -->
+    <div class="section-card" id="gdpr">
+        <div class="section-title">
+            <div class="icon-box">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14h2v2h-2zm0-10h2v8h-2z"/></svg>
+            </div>
+            5. Global Privacy Rights (GDPR & CCPA / CPRA)
+        </div>
+        <p>Because Picnexa collects zero personal data, your privacy rights are automatically upheld by architecture:</p>
+        <ul>
+            <li><strong>Right to Access & Portability (GDPR Art. 15):</strong> All data remains stored in standard media formats directly on your local device filesystem.</li>
+            <li><strong>Right to Erasure / "Right to be Forgotten" (GDPR Art. 17):</strong> Deleting items in Picnexa or uninstalling the app permanently purges all app database records and encrypted vault files immediately.</li>
+            <li><strong>Do Not Sell or Share My Personal Information (CCPA/CPRA):</strong> Picnexa does not sell, rent, trade, or share personal data under any circumstances.</li>
+            <li><strong>Children's Privacy (COPPA & GDPR Art. 8):</strong> Suitable for users of all ages because no personal identification or online interaction occurs.</li>
+        </ul>
+    </div>
+
+    <!-- 6. Data Retention & Deletion -->
+    <div class="section-card" id="retention">
+        <div class="section-title">
+            <div class="icon-box">
+                <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+            </div>
+            6. Data Retention, Backup & App Uninstallation
+        </div>
+        <p>You maintain full control over media lifecycles:</p>
+        <ul>
+            <li><strong>30-Day Trash Auto-Cleanup:</strong> Trashed items remain in local app storage for up to 30 days before automatic deletion, unless restored or manually purged earlier.</li>
+            <li><strong>App Uninstallation Purge:</strong> Uninstalling Picnexa instantly clears the local Room database, user Preferences, and Private Vault storage from your device.</li>
+        </ul>
+    </div>
+
+    <!-- 7. Policy Updates & Support -->
+    <div class="section-card" id="contact">
+        <div class="section-title">
+            <div class="icon-box">
+                <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+            </div>
+            7. Policy Revisions & Developer Support
+        </div>
+        <p>We may update this Privacy Policy to reflect future Android OS changes or new app capabilities. Material updates will be highlighted directly inside the app settings.</p>
+        <p>If you have any questions or require privacy assistance, contact our Data Protection desk:</p>
+        <p style="color: var(--primary-gold-dark); font-weight: 800; font-size: 16px; margin-top: 8px;">sainiujvl@gmail.com</p>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+        <p>&copy; 2026 Picnexa Gallery. All rights reserved.</p>
+        <p>Engineered for maximum privacy, speed, and elegance on Android.</p>
+    </div>
+</div>
+
+</body>
+</html>
