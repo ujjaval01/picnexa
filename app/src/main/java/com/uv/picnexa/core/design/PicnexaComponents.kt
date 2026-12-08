@@ -320,13 +320,13 @@ fun PicnexaFilterChip(
 ) {
     val dark = isDarkTheme()
     val bgColor = when {
-        dark && selected -> Color(0xFF7B4DFF)
+        dark && selected -> Color(0xFFD5B56E)
         dark && !selected -> Color(0xFF231F35).copy(alpha = 0.88f)
         !dark && selected -> Color(0xFFFFF4E0)
         else -> Color.White.copy(alpha = 0.86f)
     }
     val borderColor = when {
-        dark && selected -> Color(0xFFB388FF)
+        dark && selected -> Color(0xFFD5B56E)
         dark && !selected -> Color.White.copy(alpha = 0.24f)
         !dark && selected -> Color(0xFFD9BE94)
         else -> Color.White
@@ -387,7 +387,7 @@ fun PicnexaMediaCard(
     }
 
     val dark = isDarkTheme()
-    val selectionAccent = Color(0xFF8C5CFF)
+    val selectionAccent = Color(0xFFD5B56E)
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -858,7 +858,7 @@ fun PicnexaSelectionActionBar(
     val glassBg = if (dark) Color(0xF51A172B) else Color.White.copy(alpha = 0.95f)
     val glassBorder = if (dark) Color.White.copy(alpha = 0.28f) else Color(0xFFDAD5E8)
     val textPrimary = if (dark) Color.White else Color(0xFF18181A)
-    val accentPurple = Color(0xFF8C5CFF)
+    val accentPurple = Color(0xFFD5B56E)
 
     AnimatedVisibility(
         visible = selectedItems.isNotEmpty(),
