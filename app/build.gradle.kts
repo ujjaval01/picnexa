@@ -72,6 +72,10 @@ dependencies {
     add("kapt", libs.com.google.dagger.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
 
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    add("kapt", libs.androidx.room.compiler)
+
     implementation(libs.coil.compose)
     implementation(libs.coil.video)
 
