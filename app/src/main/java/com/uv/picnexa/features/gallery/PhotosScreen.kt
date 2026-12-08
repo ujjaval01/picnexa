@@ -486,7 +486,7 @@ fun PhotosScreen(
         ) {
             if (!hasPermission) {
                 val dark = isDarkTheme()
-                val accentPurple = Color(0xFF8C5CFF)
+                val accentPurple = Color(0xFFD5B56E)
                 val accentPink = Color(0xFFFF4D8D)
                 val cardBg = if (dark) Color(0xCC171425) else Color.White.copy(alpha = 0.72f)
                 val titleColor = if (dark) Color.White else Color(0xFF161520)
@@ -602,7 +602,7 @@ fun PhotosScreen(
             } else {
                 if (!hasInstantDeleteAccess && !dismissInstantDeleteBanner && onBackClick == null) {
                 val dark = isDarkTheme()
-                val accentPurple = Color(0xFF8C5CFF)
+                val accentPurple = Color(0xFFD5B56E)
                 val accentPink = Color(0xFFFF4D8D)
                 val cardBg = if (dark) Color(0xCC181526) else Color.White.copy(alpha = 0.78f)
                 val titleColor = if (dark) Color.White else Color(0xFF171622)
