@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
@@ -22,31 +21,19 @@ import kotlinx.coroutines.withContext
 object MediaStorageHelper {
 
     fun hasSilentManageMediaAccess(context: Context): Boolean {
-        val manageMedia = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaStore.canManageMedia(context)
         } else {
             false
         }
-        val manageAllFiles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            false
-        }
-        return manageMedia || manageAllFiles
     }
 
     fun openInstantDeletePermissionSettings(context: Context) {
         val packageUri = Uri.parse("package:${context.packageName}")
-        val intent = when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, packageUri)
-            }
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, packageUri)
-            }
-            else -> {
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
-            }
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, packageUri)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
         }.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
