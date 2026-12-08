@@ -80,8 +80,8 @@ import com.uv.picnexa.data.media.MediaItem
 import com.uv.picnexa.data.media.MediaStorageHelper
 import kotlinx.coroutines.launch
 
-private val TrashPurple = Color(0xFF9C7BFF)
-private val TrashPurpleDeep = Color(0xFF6B4FE0)
+private val TrashPurple = Color(0xFFD5B56E)
+private val TrashPurpleDeep = Color(0xFFC49332)
 private val TrashCoralStart = Color(0xFFF05574)
 private val TrashCoralEnd = Color(0xFFD6385B)
 
