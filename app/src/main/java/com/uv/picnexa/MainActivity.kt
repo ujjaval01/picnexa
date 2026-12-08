@@ -1,8 +1,11 @@
 package com.uv.picnexa
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,14 +24,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import com.uv.picnexa.core.navigation.PicnexaNavHost
 import com.uv.picnexa.core.theme.AppThemeController
 import com.uv.picnexa.core.theme.PicnexaTheme
+import com.uv.picnexa.data.vault.crypto.VaultSessionManager
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
-class MainActivity : ComponentActivity() {
+@AndroidEntryPoint
+class MainActivity : FragmentActivity() {
+
+    @Inject
+    lateinit var vaultSessionManager: VaultSessionManager
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                vaultSessionManager.onScreenOff()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppThemeController.init(this)
+        registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
         setContent {
             val isDark by AppThemeController.isDarkTheme.collectAsState()
             LaunchedEffect(isDark) {
@@ -53,6 +74,24 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vaultSessionManager.onAppForegrounded()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        vaultSessionManager.onAppBackgrounded()
+    }
+
+    override fun onDestroy() {
+        try {
+            unregisterReceiver(screenOffReceiver)
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
     }
 }
 
